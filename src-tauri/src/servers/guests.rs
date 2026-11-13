@@ -240,12 +240,14 @@ where
 /// Свой ключ AmneziaWG для пути к выходу `exit` через вход `via`: пир на
 /// выходе — на лету, как у гостей (подключённые не замечают). Уже есть — ничего.
 pub(super) async fn path_key(exit: &str, via: &str, log: &Log) -> Result<(), String> {
-    let has = load().servers.iter().find(|s| s.id == exit).is_some_and(|s| s.awg.is_none() || s.awg_paths.iter().any(|p| p.via == via));
-    if has {
+    // Путь записан, а ключа к нему нет — выпустить заново, иначе AWG через вход молча пропадает.
+    let keyed = |s: &Server| s.awg_paths.iter().any(|p| p.via == via) && secrets_of(s).is_ok_and(|k| k.awg_paths.iter().any(|k| k.via == via));
+    if load().servers.iter().find(|s| s.id == exit).is_some_and(|s| s.awg.is_none() || keyed(s)) {
         return Ok(());
     }
     log("step", "AmneziaWG через вход: свой ключ пути на выходе".into());
     change(exit, log, |s, sec| {
+        s.awg_paths.retain(|p| p.via != via);
         let ip = free_awg_ip(s)?;
         s.awg_paths.push(AwgPath { via: via.into(), ip });
         sec.awg_paths.retain(|k| k.via != via);
