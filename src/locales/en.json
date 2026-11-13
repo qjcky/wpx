@@ -1586,7 +1586,8 @@
   "новый набор": "new set",
   "Название нового набора": "Name of the new set",
   "Объединить": "Combine",
-  "Мои сайты": "My sites"
+  "Мои сайты": "My sites",
+  "До сервера wpx идёт напрямую с этого ПК; не откроется — пойдёт через другой ваш сервер.": "wpx reaches the server directly from this PC; if that fails, it goes through another of your servers."
  },
  "patterns": [
   [
@@ -3966,10 +3967,6 @@
    "Connections from “{}” to “{}” get through in bursts ({} in half a minute) — looks like a filter that lets them through in waves: VPN over this path would keep dropping."
   ],
   [
-   "На конечном «{}» ещё не установлен VPN",
-   "VPN isn’t installed on the final “{}” yet"
-  ],
-  [
    "«{}» — SSH только через другой сервер; ПК должен доставать первый прыжок напрямую",
    "“{}” — SSH only through another server; the PC must reach the first hop directly"
   ],
@@ -4000,6 +3997,22 @@
   [
    ".{} — вся зона",
    ".{} — the whole zone"
+  ],
+  [
+   "На «{}» ещё нет VPN — wpx поставит VLESS+Reality и Hysteria2, потом соберёт путь. AmneziaWG и другое — потом в «Установить VPN»",
+   "“{}” has no VPN yet — wpx will install VLESS+Reality and Hysteria2, then build the path. AmneziaWG and the rest — later in Install VPN"
+  ],
+  [
+   "На «{}» нет VPN — ставлю VLESS+Reality и Hysteria2",
+   "“{}” has no VPN — installing VLESS+Reality and Hysteria2"
+  ],
+  [
+   "До сервера wpx идёт через «{}».",
+   "wpx reaches the server through “{}”."
+  ],
+  [
+   "SSH: {} напрямую не открылся ({}) — пробую через ваши серверы",
+   "SSH: {} didn’t open directly ({}) — trying through your servers"
   ]
  ]
 }

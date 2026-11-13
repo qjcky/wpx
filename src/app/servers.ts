@@ -296,6 +296,7 @@ async function install(s: ServerView) {
   const covers = (st.covers ?? []).filter((d) => d !== cover);
   const go = await modal(`VPN на «${s.name}»`, `
     <p>wpx поставит sing-box ${esc(st.version)} (${f?.docker ? "в Docker" : "служба systemd, бинарник с проверкой sha256"}) и AmneziaWG в отдельном контейнере, соберёт конфиги и проверит их до запуска. Если что-то пойдёт не так — вернёт прежнее.</p>
+    <p class="note">${s.via_name ? `До сервера wpx идёт через «${esc(s.via_name)}».` : "До сервера wpx идёт напрямую с этого ПК; не откроется — пойдёт через другой ваш сервер."}</p>
     <label class="chk"><input type="checkbox" id="miVless" ${fresh || s.vless ? "checked" : ""}><span><b>VLESS + Reality</b> — основной: маскируется под обычный HTTPS к крупному сайту (TCP)</span></label>
     <label class="chk"><input type="checkbox" id="miHy2" ${fresh || s.hy2 ? "checked" : ""}><span><b>Hysteria2</b> — быстрый на плохих каналах (UDP; у части провайдеров режут)</span></label>
     <label class="chk${boxOk ? "" : " off"}"><input type="checkbox" id="miXhttp" ${boxOk && (fresh || s.xhttp) ? "checked" : ""} ${boxOk ? "" : "disabled"}><span><b>VLESS + XHTTP + Reality</b> — самый стойкий к DPI транспорт: запрос и ответ разными потоками, без рисунка «TLS в TLS» (TCP, Xray)</span></label>
@@ -368,10 +369,11 @@ function openCascade() {
   $("srvAdd").hidden = true;
   $<HTMLInputElement>("saPass").value = "";
   $("srvCascade").hidden = false;
-  const opt = (s: ServerView) => `<option value="${s.id}">${esc(s.name)} · ${esc(s.host)}${s.vless || s.hy2 || s.awg ? "" : " (VPN не установлен)"}</option>`;
-  $("scEntry").innerHTML = st.servers.map(opt).join("");
-  $("scExit").innerHTML = st.servers.map(opt).join("");
-  $("scVia").innerHTML = `<option value="">подобрать, если нужен</option>` + st.servers.map(opt).join("");
+  // VPN нужен только конечному: первый прыжок и промежуточный лишь пересылают.
+  const opt = (s: ServerView, exit = false) => `<option value="${s.id}">${esc(s.name)} · ${esc(s.host)}${exit && !s.vless && !s.hy2 && !s.awg ? " (VPN не установлен)" : ""}</option>`;
+  $("scEntry").innerHTML = st.servers.map((s) => opt(s)).join("");
+  $("scExit").innerHTML = st.servers.map((s) => opt(s, true)).join("");
+  $("scVia").innerHTML = `<option value="">подобрать, если нужен</option>` + st.servers.map((s) => opt(s)).join("");
   // По умолчанию: вход — доступный с ПК напрямую, выход — с VPN.
   const entry = st.servers.find((s) => !s.via) ?? st.servers[0];
   const exit = st.servers.find((s) => s.id !== entry?.id && (s.vless || s.hy2 || s.awg)) ?? st.servers.find((s) => s.id !== entry?.id);
@@ -386,12 +388,16 @@ function checkCascade() {
   const m = $<HTMLSelectElement>("scVia").value;
   const why = !e || !x ? "Нужно два сервера"
     : e.id === x.id ? "Первый прыжок и конечный — один и тот же сервер"
-    : m && (m === e.id || m === x.id) ? "Промежуточный должен отличаться от первого прыжка и конечного"
-    : !x.vless && !x.hy2 && !x.awg ? `На конечном «${x.name}» ещё не установлен VPN`
-    : e.via ? `«${e.name}» — SSH только через другой сервер; ПК должен доставать первый прыжок напрямую` : "";
+    : m && (m === e.id || m === x.id) ? "Промежуточный должен отличаться от первого прыжка и конечного" : "";
+  const note = why || !e || !x ? ""
+    : e.via ? `«${e.name}» — SSH только через другой сервер; ПК должен доставать первый прыжок напрямую`
+    : !x.vless && !x.hy2 && !x.awg ? `На «${x.name}» ещё нет VPN — wpx поставит VLESS+Reality и Hysteria2, потом соберёт путь. AmneziaWG и другое — потом в «Установить VPN»`
+    : "";
   $("scErr").textContent = why;
   $("scErr").hidden = !why;
-  $<HTMLButtonElement>("scGo").disabled = !!why && !why.startsWith("«");
+  $("scNote").textContent = note;
+  $("scNote").hidden = !note;
+  $<HTMLButtonElement>("scGo").disabled = !!why;
 }
 
 async function cascade(entry: string, exit: string, via: string | null = null) {

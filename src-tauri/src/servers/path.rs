@@ -202,7 +202,7 @@ pub(super) async fn middle(st: &Store, c: &Conn, from: &Server, to: &Server, log
         if !holds_to(c, m).await {
             continue;
         }
-        let Ok(cm) = open(st, m, &quiet).await else { continue };
+        let Ok(cm) = open_route(st, m, &quiet).await else { continue };
         let ok = holds_to(&cm, to).await;
         cm.close().await;
         if ok {

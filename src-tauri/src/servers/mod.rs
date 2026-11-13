@@ -1098,7 +1098,32 @@ async fn bind_ip() -> Option<std::net::IpAddr> {
     tokio::task::spawn_blocking(move || ssh::phys_ip(&iface)).await.ok().flatten()
 }
 
+/// SSH к серверу. Напрямую перестал открываться (адрес начали резать уже
+/// после добавления) — через свой сервер, как при добавлении. Ключ сервера
+/// сверяется тот же, так что посредник подменить его не может.
 async fn open(store: &Store, s: &Server, log: &Log) -> Result<Conn, String> {
+    let direct = match open_route(store, s, log).await {
+        Ok(c) => return Ok(c),
+        Err(e) if s.via.is_some() => return Err(e),
+        Err(e) => e,
+    };
+    log("warn", format!("SSH: {} напрямую не открылся ({direct}) — пробую через ваши серверы", s.host));
+    let quiet: Log = Arc::new(|_, _| {});
+    for j in store.servers.iter().filter(|j| j.id != s.id && j.via.is_none()) {
+        let Ok(cj) = open_route(store, j, &quiet).await else { continue };
+        match ssh::connect(&s.host, s.port, &s.user, &Auth::Key(key_of(s)?), &s.host_key, Route::Jump(&cj.s)).await {
+            Ok(c) => {
+                log("ok", format!("SSH: {} через {}", s.host, j.name));
+                return Ok(Conn { s: c, jump: Some(cj.s), sudo: s.user != "root" });
+            }
+            Err(_) => cj.close().await,
+        }
+    }
+    Err(direct)
+}
+
+/// SSH к серверу записанным путём: напрямую или через его посредника.
+async fn open_route(store: &Store, s: &Server, log: &Log) -> Result<Conn, String> {
     let bind = bind_ip().await;
     let key = key_of(s)?;
     match &s.via {
@@ -1456,7 +1481,7 @@ pub async fn server_fingerprint(host: String, port: Option<u16>, via: Option<Str
     let quiet: Log = Arc::new(|_, _| {});
     if let Some(v) = via.filter(|v| !v.is_empty()) {
         let j = st.servers.iter().find(|x| x.id == v).ok_or("сервер-посредник не найден")?;
-        let c = open(&st, j, &quiet).await?;
+        let c = open_route(&st, j, &quiet).await?;
         let r = ssh::fingerprint(&host, port, Route::Jump(&c.s)).await;
         c.close().await;
         return Ok(HostKey { fingerprint: r?, via: Some(v) });
@@ -1467,7 +1492,7 @@ pub async fn server_fingerprint(host: String, port: Option<u16>, via: Option<Str
     }
     let target = Server { host: host.clone(), port, ..Default::default() };
     for j in st.servers.iter().filter(|j| j.via.is_none()) {
-        let Ok(c) = open(&st, j, &quiet).await else { continue };
+        let Ok(c) = open_route(&st, j, &quiet).await else { continue };
         let holds = match path::probe(&c, &target).await {
             Ok(r) if path::pick(&r, &target).is_some() => path::steady(&c, &target, &host).await.is_ok_and(path::holds),
             _ => false,
@@ -1789,6 +1814,13 @@ struct Want {
 }
 
 async fn install(id: &str, want: Want, log: &Log) -> Result<OpResult, String> {
+    let (st, s, sec) = setup(id, want, log).await?;
+    let (pid, probe, note) = own_profile(&s, &sec, log).await?;
+    Ok(OpResult { state: state(&st), probe, profile: pid, note })
+}
+
+/// Установка на сервере и запись в wpx — без профиля на этом ПК.
+async fn setup(id: &str, want: Want, log: &Log) -> Result<(Store, Server, Secrets), String> {
     let (want_vless, want_hy2, want_awg) = (want.vless, want.hy2, want.awg);
     if !want_vless && !want_hy2 && !want_awg && !want.xhttp {
         return Err("Выберите хотя бы один протокол".into());
@@ -1968,9 +2000,7 @@ async fn install(id: &str, want: Want, log: &Log) -> Result<OpResult, String> {
         *x = s.clone();
     }
     save(&st)?;
-
-    let (pid, probe, note) = own_profile(&s, &sec, log).await?;
-    Ok(OpResult { state: state(&st), probe, profile: pid, note })
+    Ok((st, s, sec))
 }
 
 /// Профиль сервера на этом ПК: точки проверяются с ПК и встают по рангу.
@@ -2072,6 +2102,14 @@ async fn cascade(entry_id: &str, exit_id: &str, via: Option<&str>, log: &Log) ->
             log("step", "Сначала труба промежуточного сервера на выход".into());
             Box::pin(cascade(m, exit_id, None, log)).await?;
         }
+    }
+    // VPN на выходе нет — ставлю тем же путём, что «Установить VPN» (через
+    // посредника, если ПК до выхода не достаёт). Свой профиль выходу не нужен:
+    // на этом ПК он работает через каскад.
+    if let Some(x) = load().servers.iter().find(|s| s.id == exit_id && s.vless.is_none() && s.hy2.is_none() && s.awg.is_none()) {
+        log("step", format!("На «{}» нет VPN — ставлю VLESS+Reality и Hysteria2", x.name));
+        let want = Want { vless: true, hy2: true, awg: false, xhttp: false, mtproxy: false, harden: true, runtime: None, cover: None };
+        setup(exit_id, want, log).await?;
     }
     let mut st = load();
     let x = st.servers.iter().find(|s| s.id == exit_id).cloned().ok_or("сервер-выход не найден")?;
