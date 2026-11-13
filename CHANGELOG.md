@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Cascade to a final server without a VPN: wpx installs VLESS+Reality and Hysteria2 on it (through a jump if needed)
+  and builds the path in one go, instead of stopping with "install the VPN first". Only the final server is marked
+  "VPN not installed" in the dialog: the first hop and the middle one just forward traffic.
+- A server that stopped opening directly (its address got filtered after it was added) is reached through another of
+  your servers, with the same host key check. The install dialog says which way wpx goes to the server.
+
 ## 0.1.4
 
 - Rules for whole zones: type ".io", ".ai" or ".ru" in the rule search → "the whole zone", then any route — direct, a VPN,
