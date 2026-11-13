@@ -3999,20 +3999,28 @@
    ".{} — the whole zone"
   ],
   [
-   "На «{}» ещё нет VPN — wpx поставит VLESS+Reality и Hysteria2, потом соберёт путь. AmneziaWG и другое — потом в «Установить VPN»",
-   "“{}” has no VPN yet — wpx will install VLESS+Reality and Hysteria2, then build the path. AmneziaWG and the rest — later in Install VPN"
-  ],
-  [
-   "На «{}» нет VPN — ставлю VLESS+Reality и Hysteria2",
-   "“{}” has no VPN — installing VLESS+Reality and Hysteria2"
-  ],
-  [
    "До сервера wpx идёт через «{}».",
    "wpx reaches the server through “{}”."
   ],
   [
    "SSH: {} напрямую не открылся ({}) — пробую через ваши серверы",
    "SSH: {} didn’t open directly ({}) — trying through your servers"
+  ],
+  [
+   "На «{}» ещё нет VPN — wpx поставит VLESS+Reality, Hysteria2 и AmneziaWG, потом соберёт путь",
+   "“{}” has no VPN yet — wpx will install VLESS+Reality, Hysteria2 and AmneziaWG, then build the path"
+  ],
+  [
+   "На «{}» ещё нет VPN — wpx поставит VLESS+Reality и Hysteria2, потом соберёт путь",
+   "“{}” has no VPN yet — wpx will install VLESS+Reality and Hysteria2, then build the path"
+  ],
+  [
+   "На «{}» нет VPN — ставлю VLESS+Reality, Hysteria2 и AmneziaWG",
+   "“{}” has no VPN — installing VLESS+Reality, Hysteria2 and AmneziaWG"
+  ],
+  [
+   "На «{}» нет VPN — ставлю VLESS+Reality, Hysteria2",
+   "“{}” has no VPN — installing VLESS+Reality, Hysteria2"
   ]
  ]
 }

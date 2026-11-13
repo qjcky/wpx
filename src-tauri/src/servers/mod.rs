@@ -2104,11 +2104,13 @@ async fn cascade(entry_id: &str, exit_id: &str, via: Option<&str>, log: &Log) ->
         }
     }
     // VPN на выходе нет — ставлю тем же путём, что «Установить VPN» (через
-    // посредника, если ПК до выхода не достаёт). Свой профиль выходу не нужен:
-    // на этом ПК он работает через каскад.
+    // посредника, если ПК до выхода не достаёт), и то, что ходит по трубе:
+    // XHTTP её не проходит. Свой профиль выходу не нужен: на этом ПК он
+    // работает через каскад.
     if let Some(x) = load().servers.iter().find(|s| s.id == exit_id && s.vless.is_none() && s.hy2.is_none() && s.awg.is_none()) {
-        log("step", format!("На «{}» нет VPN — ставлю VLESS+Reality и Hysteria2", x.name));
-        let want = Want { vless: true, hy2: true, awg: false, xhttp: false, mtproxy: false, harden: true, runtime: None, cover: None };
+        let awg = x.facts.as_ref().is_some_and(|f| f.arch == "x86_64" && (f.docker || f.apt));
+        log("step", format!("На «{}» нет VPN — ставлю VLESS+Reality, Hysteria2{}", x.name, if awg { " и AmneziaWG" } else { "" }));
+        let want = Want { vless: true, hy2: true, awg, xhttp: false, mtproxy: false, harden: true, runtime: None, cover: None };
         setup(exit_id, want, log).await?;
     }
     let mut st = load();

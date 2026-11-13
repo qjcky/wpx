@@ -282,14 +282,16 @@ async function submitAdd(ev: Event) {
 
 // ─── Установка ───────────────────────────────────────────────────
 
+/** AWG — в Docker; нет Docker — wpx поставит его сам (Debian/Ubuntu). */
+const awgFits = (s: ServerView) => s.facts?.arch === "x86_64" && (!!s.facts?.docker || !!s.facts?.apt);
+
 async function install(s: ServerView) {
   const f = s.facts;
   const others = (f?.containers ?? []).filter((c) => !c.startsWith("wpx-"));
   const fresh = !s.vless && !s.hy2 && !s.awg && !s.xhttp && !s.mtproxy;
   // XHTTP и MTProxy — в Docker (образы под все архитектуры); нет Docker — поставим.
   const boxOk = !!f?.docker || !!f?.apt;
-  // AWG — в Docker; нет Docker — wpx поставит его сам (Debian/Ubuntu).
-  const awgOk = f?.arch === "x86_64" && (!!f?.docker || !!f?.apt);
+  const awgOk = awgFits(s);
   const guarded = !!f && f.cc === "bbr" && (f.autoupd || !f.apt) && (f.f2b || !f.apt);
   // Сайт-прикрытие VLESS и XHTTP: заблокируют его в России — VLESS перестанет проходить.
   const cover = s.vless?.dest ?? s.xhttp?.dest ?? "";
@@ -391,7 +393,7 @@ function checkCascade() {
     : m && (m === e.id || m === x.id) ? "Промежуточный должен отличаться от первого прыжка и конечного" : "";
   const note = why || !e || !x ? ""
     : e.via ? `«${e.name}» — SSH только через другой сервер; ПК должен доставать первый прыжок напрямую`
-    : !x.vless && !x.hy2 && !x.awg ? `На «${x.name}» ещё нет VPN — wpx поставит VLESS+Reality и Hysteria2, потом соберёт путь. AmneziaWG и другое — потом в «Установить VPN»`
+    : !x.vless && !x.hy2 && !x.awg ? `На «${x.name}» ещё нет VPN — wpx поставит ${awgFits(x) ? "VLESS+Reality, Hysteria2 и AmneziaWG" : "VLESS+Reality и Hysteria2"}, потом соберёт путь`
     : "";
   $("scErr").textContent = why;
   $("scErr").hidden = !why;

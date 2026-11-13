@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Cascade to a final server without a VPN: wpx installs VLESS+Reality and Hysteria2 on it (through a jump if needed)
-  and builds the path in one go, instead of stopping with "install the VPN first". Only the final server is marked
+- Cascade to a final server without a VPN: wpx installs on it what goes through a pipe — VLESS+Reality, Hysteria2 and,
+  where the server can run it, AmneziaWG (through a jump if needed) — and builds the path in one go, instead of
+  stopping with "install the VPN first". Only the final server is marked
   "VPN not installed" in the dialog: the first hop and the middle one just forward traffic.
 - A server that stopped opening directly (its address got filtered after it was added) is reached through another of
   your servers, with the same host key check. The install dialog says which way wpx goes to the server.
