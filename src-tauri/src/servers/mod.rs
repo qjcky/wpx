@@ -1479,10 +1479,21 @@ pub async fn server_fingerprint(host: String, port: Option<u16>, via: Option<Str
     let port = port.unwrap_or(22);
     let st = load();
     let quiet: Log = Arc::new(|_, _| {});
+    let target = Server { name: host.clone(), host: host.clone(), port, ..Default::default() };
+    // IPv4 из России режут целиком (ping проходит, соединения — нет), а IPv6
+    // того же сервера часто открыт.
+    let ipv6 = if host.contains(':') { "" } else { " Если у сервера есть IPv6 — добавьте его по IPv6-адресу: из России его режут реже." };
     if let Some(v) = via.filter(|v| !v.is_empty()) {
         let j = st.servers.iter().find(|x| x.id == v).ok_or("сервер-посредник не найден")?;
         let c = open_route(&st, j, &quiet).await?;
-        let r = ssh::fingerprint(&host, port, Route::Jump(&c.s)).await;
+        let r = match ssh::fingerprint(&host, port, Route::Jump(&c.s)).await {
+            // Не открылся — что видно с посредника: ping без соединений — адрес режут по пути.
+            Err(e) => Err(match path::probe(&c, &target).await {
+                Ok(reach) if reach.iter().all(|x| x.tcp == 0) => format!("{}{ipv6}", path::blocked(j, &target, &reach)),
+                _ => e,
+            }),
+            ok => ok,
+        };
         c.close().await;
         return Ok(HostKey { fingerprint: r?, via: Some(v) });
     }
@@ -1490,8 +1501,8 @@ pub async fn server_fingerprint(host: String, port: Option<u16>, via: Option<Str
     if let Ok(fingerprint) = direct {
         return Ok(HostKey { fingerprint, via: None });
     }
-    let target = Server { host: host.clone(), port, ..Default::default() };
-    for j in st.servers.iter().filter(|j| j.via.is_none()) {
+    let jumps: Vec<&Server> = st.servers.iter().filter(|j| j.via.is_none()).collect();
+    for j in &jumps {
         let Ok(c) = open_route(&st, j, &quiet).await else { continue };
         let holds = match path::probe(&c, &target).await {
             Ok(r) if path::pick(&r, &target).is_some() => path::steady(&c, &target, &host).await.is_ok_and(path::holds),
@@ -1503,7 +1514,8 @@ pub async fn server_fingerprint(host: String, port: Option<u16>, via: Option<Str
             return Ok(HostKey { fingerprint, via: Some(j.id.clone()) });
         }
     }
-    direct.map(|fingerprint| HostKey { fingerprint, via: None })
+    let tried = if jumps.is_empty() { "" } else { " Через ваши серверы путь тоже не нашёлся." };
+    direct.map(|fingerprint| HostKey { fingerprint, via: None }).map_err(|e| format!("{e}.{tried}{ipv6}"))
 }
 
 #[tauri::command]

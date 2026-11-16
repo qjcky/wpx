@@ -1587,7 +1587,8 @@
   "Название нового набора": "Name of the new set",
   "Объединить": "Combine",
   "Мои сайты": "My sites",
-  "До сервера wpx идёт напрямую с этого ПК; не откроется — пойдёт через другой ваш сервер.": "wpx reaches the server directly from this PC; if that fails, it goes through another of your servers."
+  "До сервера wpx идёт напрямую с этого ПК; не откроется — пойдёт через другой ваш сервер.": "wpx reaches the server directly from this PC; if that fails, it goes through another of your servers.",
+  "Если у сервера есть IPv6 — добавьте его по IPv6-адресу: из России его режут реже.": "If the server has IPv6, add it by its IPv6 address: from Russia it’s filtered less often."
  },
  "patterns": [
   [
@@ -4021,6 +4022,14 @@
   [
    "На «{}» нет VPN — ставлю VLESS+Reality, Hysteria2",
    "“{}” has no VPN — installing VLESS+Reality, Hysteria2"
+  ],
+  [
+   "{} Если у сервера есть IPv6 — добавьте его по IPv6-адресу: из России его режут реже.",
+   "{} If the server has IPv6, add it by its IPv6 address: from Russia it’s filtered less often."
+  ],
+  [
+   "{}. Через ваши серверы путь тоже не нашёлся.",
+   "{}. No path through your servers either."
   ]
  ]
 }

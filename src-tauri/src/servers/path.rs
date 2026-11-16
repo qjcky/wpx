@@ -143,7 +143,7 @@ pub(super) fn summary(r: &[Reach], s: &Server) -> String {
 }
 
 /// Не доходит ни по одному адресу: что видно и почему так бывает.
-fn blocked(from: &Server, to: &Server, r: &[Reach]) -> String {
+pub(super) fn blocked(from: &Server, to: &Server, r: &[Reach]) -> String {
     let why = if r.iter().any(|x| x.ping) { " — ping проходит, значит, соединения режут по пути или у провайдера" } else { "" };
     format!("С «{}» до «{}» соединения не доходят ({}){why}.", from.name, to.name, summary(r, to))
 }

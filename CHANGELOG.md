@@ -10,6 +10,9 @@
   your servers, with the same host key check. The install dialog says which way wpx goes to the server.
 - AmneziaWG could silently drop out of a cascade: the pipe for it was laid, but the path had no key of its own and the
   cascade log said nothing. Now the log says so, and running "Cascade" again issues the key.
+- Adding a server that doesn't open through the chosen jump: instead of "the jump got no answer in 15 s", wpx looks
+  from the jump and says what it sees ("ping passes, connections don't — filtered on the way"), and for an IPv4 address
+  suggests adding the server by its IPv6, which is filtered from Russia less often.
 
 ## 0.1.4
 
