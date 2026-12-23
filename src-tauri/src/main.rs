@@ -55,10 +55,12 @@ fn main() {
     }
     #[cfg(target_os = "linux")]
     {
+        wpx_lib::refuse_root();
         // Капсуле нужны положение окна и «клики насквозь» — Wayland их не
         // даёт, через XWayland работает. Выбор пользователя не трогаем:
-        // GDK_BACKEND задан — как есть; WPX_WAYLAND=1 — родной Wayland.
-        if std::env::var_os("GDK_BACKEND").is_none() && std::env::var_os("WPX_WAYLAND").is_none() {
+        // GDK_BACKEND задан — как есть; WPX_WAYLAND=1 — родной Wayland. Нет
+        // X-сервера вовсе (Wayland без XWayland) — тоже он, иначе не запустимся.
+        if std::env::var_os("GDK_BACKEND").is_none() && std::env::var_os("WPX_WAYLAND").is_none() && std::env::var_os("DISPLAY").is_some() {
             std::env::set_var("GDK_BACKEND", "x11");
         }
         // WebKitGTK на части видеокарт рисует пустое окно с DMA-BUF.

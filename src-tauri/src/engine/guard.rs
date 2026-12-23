@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
+#[cfg(windows)]
 use std::process::Command;
 
 use crate::config::EngineFacts;
@@ -28,22 +29,23 @@ struct SysFacts {
     phys_ip: String,
 }
 
-/// Linux: правила — из rules.nft движка (их же поднимает служба
-/// wpx-firewall), «файрвол включён» — служба активна; туннель — адаптер есть.
+/// Linux: правила — из rules.nft движка, «файрвол включён» — они в ядре;
+/// туннель — адаптер есть.
 #[cfg(not(windows))]
 fn sys_facts(phys_alias: &str, _fw_group: &str, tun: &str) -> Result<SysFacts, String> {
     let rules = std::fs::read_to_string(std::path::Path::new(crate::config::WPX_DIR).join("rules.nft")).unwrap_or_default();
     let mut names = vec![];
-    if rules.contains("udp dport { 53, 853 } drop") {
+    if rules.contains("udp dport { 53, 853 }") {
         names.push("WPX-Block-DNS-UDP".to_string());
     }
-    if rules.contains("tcp dport { 53, 853 } drop") {
+    if rules.contains("tcp dport { 53, 853 }") {
         names.push("WPX-Block-DNS-TCP".to_string());
     }
-    if rules.contains("meta nfproto ipv6 drop") {
+    if rules.contains("meta nfproto ipv6 reject") || rules.contains("meta nfproto ipv6 drop") {
         names.push("WPX-Block-IPv6".to_string());
     }
-    let active = Command::new("systemctl").args(["is-active", "-q", "wpx-firewall"]).status().map(|s| s.success()).unwrap_or(false);
+    // Правила сейчас в ядре: отметку ставит и снимает lib.sh (сам nft — только root).
+    let active = std::path::Path::new("/run/wpx/fw").exists();
     let up = !tun.contains('/') && std::path::Path::new("/sys/class/net").join(tun).exists();
     Ok(SysFacts {
         rules: names,

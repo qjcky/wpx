@@ -4,13 +4,13 @@
 
 | Component | Version | License | Source |
 |---|---|---|---|
-| mihomo (tunnel engine, unmodified binary `wpx-mihomo`) | v1.19.33 | GPL-3.0 | <https://github.com/MetaCubeX/mihomo> |
+| mihomo (tunnel engine, unmodified binary `wpx-mihomo`) | v1.19.35 | GPL-3.0 | <https://github.com/MetaCubeX/mihomo> |
 | Tauri and its plugins | 2.x | MIT / Apache-2.0 | <https://github.com/tauri-apps/tauri> |
 | Rust crates (see `src-tauri/Cargo.lock`) | — | MIT, Apache-2.0, BSD, ISC and others | crates.io |
 | `@tauri-apps/api` | 2.x | MIT / Apache-2.0 | <https://github.com/tauri-apps/tauri> |
 
 mihomo is a separate program: wpx starts it as a process and talks to it over its local API. Its source code for the
-shipped version is available at the link above (tag `v1.19.33`); `scripts/fetch-mihomo.mjs` pins the exact release
+shipped version is available at the link above (tag `v1.19.35`); `scripts/fetch-mihomo.mjs` pins the exact release
 archives by SHA-256.
 
 ## Installed on your servers (downloaded at deploy time)

@@ -128,7 +128,12 @@ pub fn relabel(app: &AppHandle) {
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let menu = menu(app)?;
-    TrayIconBuilder::with_id(TRAY_ID)
+    let tray = TrayIconBuilder::with_id(TRAY_ID);
+    // Linux: картинка значка — файлом. Общая папка по умолчанию могла
+    // достаться root (wpx хоть раз запускали через sudo) — берём свою.
+    #[cfg(target_os = "linux")]
+    let tray = tray.temp_dir_path(crate::config::data_dir().join("tray"));
+    tray
         .icon(icon(Health::Starting))
         .tooltip("wpx — проверяем…")
         .menu(&menu)

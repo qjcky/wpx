@@ -16,21 +16,21 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, inflateRawSync } from "node:zlib";
 
-const VERSION = "v1.19.33";
+const VERSION = "v1.19.35";
 
 /** Сборка mihomo для каждой цели Rust: архив и его SHA-256 из релиза. */
 const ASSETS = {
   "x86_64-pc-windows-msvc": {
     file: `mihomo-windows-amd64-compatible-${VERSION}.zip`,
-    sha256: "7aaf636a4f2172dcd8ec34ac4f52797b059195e5afd6409508c963e545f8864d",
+    sha256: "ef7dd4dfd66a3c0f89325b6a69a946ca0962f5419c2e35df70d64647cde5dc6a",
   },
   "x86_64-unknown-linux-gnu": {
     file: `mihomo-linux-amd64-compatible-${VERSION}.gz`,
-    sha256: "386508bfb1c72c43b6a0eda73708ecdce82546581b0ebcb16366c53757c622b6",
+    sha256: "798912cbd19709af3851cfa774870c60750f6475d78dbf3379b56c68cd81ed6f",
   },
   "aarch64-unknown-linux-gnu": {
     file: `mihomo-linux-arm64-${VERSION}.gz`,
-    sha256: "ba408b317080ee265c46cb923a50018c1b82cbd708551cdd46a1e3e307396187",
+    sha256: "c905e5b269be631c0b0335ea23e26693d168f01ffc6bedcd818f6e7fa86fcf94",
   },
 };
 

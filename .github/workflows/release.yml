@@ -68,7 +68,7 @@ jobs:
             cd src-tauri/target/release/bundle
             # By file name (sha256sum -c next to the download); Git Bash on Windows
             # marks binary mode with "*" — dropped so both files look the same.
-            for f in nsis/*-setup.exe deb/*.deb appimage/*.AppImage; do
+            for f in nsis/*-setup.exe deb/*.deb rpm/*.rpm appimage/*.AppImage; do
               if [ -f "$f" ]; then (cd "$(dirname "$f")" && sha256sum "$(basename "$f")"); fi
             done | sed 's/ \*/  /'
           ) > "$name"

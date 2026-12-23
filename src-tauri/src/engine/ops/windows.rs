@@ -426,7 +426,7 @@ fn tx_install(staged: &Path, hash: &str, sid: &str, src: &Path, sha: &str, iface
   if (@(Get-NetFirewallRule -Group wpx -ErrorAction SilentlyContinue).Count -eq 0) {{
     # Leftovers of an interrupted earlier attempt (WPX-* outside group wpx).
     Get-NetFirewallRule -Name 'WPX-*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    New-NetFirewallRule -Name 'WPX-Block-IPv6' -DisplayName 'wpx: block IPv6' -Group wpx -Direction Outbound -Action Block -RemoteAddress '::/1','8000::/1' | Out-Null
+    New-NetFirewallRule -Name 'WPX-Block-IPv6' -DisplayName 'wpx: block IPv6' -Group wpx -Direction Outbound -Action Block -RemoteAddress {v6} | Out-Null
 {dns}    # Rules made by this install: the rollback removes them (or DNS and IPv6 stay blocked).
     Set-Content -LiteralPath "$dst\fw-created" -Value '1' -Encoding ASCII
   }}
@@ -444,6 +444,7 @@ fn tx_install(staged: &Path, hash: &str, sid: &str, src: &Path, sha: &str, iface
         root = WPX_ROOT,
         sid = sid,
         dns = dns_rules(ifaces),
+        v6 = IPV6_ALL,
         args = ps_quote(&engine_args()),
         home = home_block(),
         copy_mihomo = copy_verified(&src.to_string_lossy(), &format!("{WPX_DIR}\\mihomo.exe"), sha, "E_MIHOMO_HASH"),
@@ -459,12 +460,16 @@ fn tx_install(staged: &Path, hash: &str, sid: &str, src: &Path, sha: &str, iface
     Tx { pre, mutate, undo: Some(undo), guard_min: 5, verify: true, log: log_of(&config::wpx()) }
 }
 
+/// Весь IPv6, кроме `::1`: программы общаются через него сами с собой
+/// (установщики, локальные службы), и блок ломал бы их, а утечки там нет.
+const IPV6_ALL: &str = "'::2-7fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff','8000::/1'";
+
 /// Правило «IPv6 мимо туннеля закрыт»: везде или только на физическом
 /// адаптере (IPv6 идёт через туннель, `::1` и TUN не трогаем).
 fn ipv6_rule(ifaces: Option<&[String]>) -> String {
     let only = ifaces.filter(|v| !v.is_empty()).map(|v| format!(" -InterfaceAlias {}", alias_list(v))).unwrap_or_default();
     format!(
-        "  Remove-NetFirewallRule -Name 'WPX-Block-IPv6' -ErrorAction SilentlyContinue\n  New-NetFirewallRule -Name 'WPX-Block-IPv6' -DisplayName 'wpx: block IPv6' -Group wpx -Direction Outbound -Action Block -RemoteAddress '::/1','8000::/1'{only} | Out-Null\n"
+        "  Remove-NetFirewallRule -Name 'WPX-Block-IPv6' -ErrorAction SilentlyContinue\n  New-NetFirewallRule -Name 'WPX-Block-IPv6' -DisplayName 'wpx: block IPv6' -Group wpx -Direction Outbound -Action Block -RemoteAddress {IPV6_ALL}{only} | Out-Null\n"
     )
 }
 
@@ -509,7 +514,7 @@ fn tx_apply(staged: &Path, hash: &str, n: &NetSettings, ifaces: &[String]) -> Tx
     // без окна Windows), файлы — из настроек, а не из папки пользователя.
     let home = home_block();
     let mutate = format!(
-        "  Copy-Item -LiteralPath '{d}\\config.yaml' -Destination '{d}\\config.prev.yaml' -Force\n{copy}{home}{task}{v6}{dns}{ks}{r}",
+        "  Copy-Item -LiteralPath '{d}\\config.yaml' -Destination '{d}\\config.prev.yaml' -Force\n  Set-Content -LiteralPath '{d}\\ks-was' -Value ([int](Test-Path '{d}\\ks-prev.json')) -Encoding ASCII\n{copy}{home}{task}{v6}{dns}{ks}{r}",
         d = WPX_DIR,
         copy = copy_verified(&staged.to_string_lossy(), &format!("{WPX_DIR}\\config.yaml"), hash, "E_CANDIDATE_CHANGED"),
         task = retask(),
@@ -518,13 +523,14 @@ fn tx_apply(staged: &Path, hash: &str, n: &NetSettings, ifaces: &[String]) -> Tx
         ks = kill_switch(n),
         r = restart_block(&wpx)
     );
-    // Откат — IPv6 закрыт везде; kill switch выключается: туннель не поднялся,
-    // и без него ПК остался бы совсем без интернета.
+    // Откат — IPv6 закрыт везде, kill switch — как был до «Применить» (отметка
+    // ks-was): молча снять включённый значило бы открыть утечку.
     let undo = undo_script(&format!(
-        "Copy-Item -LiteralPath '{d}\\config.prev.yaml' -Destination '{d}\\config.yaml' -Force\n{v6}{ks}{r}",
+        "Copy-Item -LiteralPath '{d}\\config.prev.yaml' -Destination '{d}\\config.yaml' -Force\n{v6}if ((Get-Content -LiteralPath '{d}\\ks-was' -ErrorAction SilentlyContinue) -eq '1') {{\n{on}}} else {{\n{off}}}\n{r}",
         d = WPX_DIR,
         v6 = ipv6_rule(None),
-        ks = kill_switch(&NetSettings { kill_switch: false, ..n.clone() }),
+        on = kill_switch(&NetSettings { kill_switch: true, ..n.clone() }),
+        off = kill_switch(&NetSettings { kill_switch: false, ..n.clone() }),
         r = restart_block(&wpx)
     ));
     Tx { pre, mutate, undo: Some(undo), guard_min: 4, verify: true, log: log_of(&wpx) }

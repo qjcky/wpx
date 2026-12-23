@@ -336,7 +336,13 @@ pub fn write_json<T: Serialize>(name: &str, v: &T) -> Result<(), String> {
     let tmp = p.with_extension("tmp");
     std::fs::write(&tmp, serde_json::to_string_pretty(v).unwrap_or_default())
         .and_then(|_| std::fs::rename(&tmp, &p))
-        .map_err(|e| format!("не сохранить {name}: {e}"))
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::PermissionDenied if cfg!(target_os = "linux") => format!(
+                "не сохранить {name}: папка wpx принадлежит root (wpx запускали через sudo). Верните её себе: sudo chown -R $USER: {}",
+                data_dir().display()
+            ),
+            _ => format!("не сохранить {name}: {e}"),
+        })
 }
 
 pub fn save_settings(s: &Settings) -> Result<(), String> {

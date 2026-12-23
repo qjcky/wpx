@@ -22,6 +22,7 @@
   "bundle": {
     "targets": [
       "deb",
+      "rpm",
       "appimage"
     ],
     "linux": {
@@ -31,7 +32,22 @@
           "nftables",
           "curl"
         ],
-        "section": "net"
+        "section": "net",
+        "files": {
+          "/usr/lib/wpx/wpx-admin": "linux/wpx-admin",
+          "/usr/share/polkit-1/actions/app.wpx.policy": "linux/app.wpx.policy"
+        }
+      },
+      "rpm": {
+        "depends": [
+          "polkit",
+          "nftables",
+          "curl"
+        ],
+        "files": {
+          "/usr/lib/wpx/wpx-admin": "linux/wpx-admin",
+          "/usr/share/polkit-1/actions/app.wpx.policy": "linux/app.wpx.policy"
+        }
       },
       "appimage": {
         "bundleMediaFramework": false

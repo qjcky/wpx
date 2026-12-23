@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>wpx</vendor>
+  <vendor_url>https://github.com/qjcky/wpx</vendor_url>
+  <icon_name>wpx</icon_name>
+  <action id="app.wpx.engine">
+    <description>Set up the wpx engine</description>
+    <description xml:lang="ru">Настройка движка wpx</description>
+    <message>wpx needs administrator rights to set up its VPN engine</message>
+    <message xml:lang="ru">wpx настраивает движок VPN — нужны права администратора</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/wpx/wpx-admin</annotate>
+  </action>
+</policyconfig>

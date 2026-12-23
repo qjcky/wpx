@@ -1,15 +1,15 @@
 //! Операции с движком. Всё, что меняет систему, — одна транзакция:
 //!
 //! 1. новый конфиг собирается и проверяется `mihomo -t` (без прав);
-//! 2. одно окно прав администратора (UAC в Windows, polkit в Linux)
-//!    запускает скрипт (аргументом, без файла);
+//! 2. одно окно прав администратора (UAC в Windows, polkit или sudo в
+//!    Linux) запускает скрипт (аргументом, без файла);
 //! 3. скрипт ставит страховку от имени системы с отменой изменений через
 //!    несколько минут → меняет → проверяет туннель;
 //! 4. туннель жив — страховка снимается; нет — отмена сразу.
 //!
 //! Если wpx или сам скрипт упадут посередине, страховка всё вернёт.
 //! Скрипты по системам: `windows.rs` (PowerShell, Планировщик, брандмауэр
-//! Windows), `linux.rs` (bash, systemd, nftables).
+//! Windows), `linux.rs` (bash, службы любой системы запуска, nftables).
 
 use rand_core::{OsRng, RngCore};
 use serde::Serialize;
@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::config::{self, EngineKind};
+use crate::engine::logtail;
 use crate::engine::netcfg::{self, NetSettings};
 use crate::platform::Hidden;
 use crate::profiles::Profile;
@@ -68,13 +69,24 @@ const MIHOMO_SHA256: &str = env!("WPX_MIHOMO_SHA256");
 
 // ─── Итог скрипта ────────────────────────────────────────────────
 
-/// «Туннель не поднялся» + последние строки журнала движка, если есть.
+/// «Туннель не поднялся» и почему: последние строки журнала движка — словами,
+/// без строк о запуске и остановке.
 fn no_tunnel(prefix: &str, msg: &str) -> String {
     let tail = msg.strip_prefix("LOG:").unwrap_or("").trim();
-    if tail.is_empty() {
-        format!("{prefix}.")
+    if tail.contains("interface not found") {
+        return format!("{prefix}: выбранного сетевого адаптера больше нет. Выберите другой: «Движок» → «Физический адаптер».");
+    }
+    let mut why: Vec<String> = vec![];
+    for line in tail.split("time=\"").filter(|l| !l.trim().is_empty()) {
+        let Some(e) = logtail::parse_line(&format!("time=\"{}", line.trim().trim_end_matches(" /"))) else { continue };
+        if e.kind.is_error() && !why.contains(&e.text) {
+            why.push(e.text);
+        }
+    }
+    if why.is_empty() {
+        format!("{prefix}: движок запускается, но интернет через профиль не идёт. Проверьте профиль кнопкой «Попробовать».")
     } else {
-        format!("{prefix}. Журнал движка: {tail}")
+        format!("{prefix}. Журнал движка: {}.", why.join("; "))
     }
 }
 
@@ -87,8 +99,9 @@ fn humanize(code: &str) -> String {
         "E_TASK_MISSING" => "задача движка не найдена".into(),
         "E_ACL" => "не удалось выставить права на папку движка".into(),
         "E_WPX_DIR_LINK" => "папка движка оказалась ссылкой на другую папку — операция остановлена; удалите папку wpx в ProgramData и повторите".into(),
-        "E_NO_SYSTEMD" => "нет systemd — движок wpx в Linux работает как служба systemd".into(),
-        "E_NO_NFT" => "нет nft (nftables) — поставьте пакет nftables".into(),
+        "E_NO_AGENT" => "некому спросить пароль администратора: нет ни агента polkit, ни терминала с sudo. Поставьте агент polkit (например, lxpolkit) и повторите".into(),
+        "E_NO_NFT" => "нет программы nft — поставьте nftables".into(),
+        "E_NFT" => "система не приняла правила nftables — туннель без них не запускаю".into(),
         "E_FAILED" => "команда завершилась с ошибкой".into(),
         other => other.to_string(),
     }
@@ -282,4 +295,17 @@ pub fn update_engine() -> ApplyResult {
     clean_staged();
     old_follow_hint(&mut r);
     r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explains_why_the_tunnel_is_down() {
+        let quiet = r#"LOG:time="2026-12-23T00:27:10Z" level=info msg="Initial configuration complete, total time: 0ms" time="2026-12-23T00:27:11Z" level=warning msg="[TUN] default interface changed by monitor, => ens2" time="2026-12-23T00:27:42Z" level=warning msg="Mihomo shutting down""#;
+        assert!(no_tunnel("Не поднялся", quiet).contains("Попробовать"), "{}", no_tunnel("Не поднялся", quiet));
+        let dead = r#"LOG:time="2026-12-23T00:27:10Z" level=warning msg="[TCP] dial PROXY 198.18.0.1:1 --> a.com:443 error: 203.0.113.5:443 connect error: dial tcp 203.0.113.5:443: i/o timeout" / time="2026-12-23T00:27:11Z" level=warning msg="[TCP] dial PROXY 198.18.0.1:2 --> b.com:443 error: 203.0.113.5:443 connect error: dial tcp 203.0.113.5:443: i/o timeout""#;
+        assert_eq!(no_tunnel("Не поднялся", dead), "Не поднялся. Журнал движка: Сервер прокси не ответил на подключение.");
+    }
 }

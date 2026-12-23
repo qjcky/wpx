@@ -11,6 +11,7 @@ use engine::{follow, netcfg, ops, sandbox, trial};
 use monitor::{diag, history, speedtest};
 use profiles::proto;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Manager, WindowEvent};
 
 #[tauri::command]
@@ -36,6 +37,34 @@ fn open_engine_log() {
     platform::open_file(&config::engine_log_path());
 }
 
+/// Значок в трее есть — крестик прячет окно туда.
+static TRAY: AtomicBool = AtomicBool::new(true);
+
+/// Окно от root (`sudo wpx`): настройки, профили и автозапуск легли бы в папку
+/// root, а в домашней остались бы файлы, которые сам пользователь уже не
+/// изменит. Права на установку движка wpx просит отдельно — окном пароля.
+#[cfg(target_os = "linux")]
+pub fn refuse_root() {
+    use std::os::unix::fs::MetadataExt;
+    let root = std::fs::metadata("/proc/self").is_ok_and(|m| m.uid() == 0);
+    if !root || std::env::var_os("WPX_ALLOW_ROOT").is_some() {
+        return;
+    }
+    let ru = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|k| std::env::var(k).ok()).find(|v| !v.is_empty()).is_some_and(|v| v.starts_with("ru"));
+    let user = std::env::var("SUDO_USER").ok().filter(|u| !u.is_empty() && u != "root");
+    eprintln!("{}", if ru {
+        "wpx запускается обычным пользователем, без sudo: пароль администратора он спросит сам, когда будет ставить движок."
+    } else {
+        "Run wpx as a regular user, without sudo: it asks for the administrator password itself when it installs the engine."
+    });
+    // Профили из прошлых запусков через sudo — подсказать, как забрать.
+    if let Some(u) = user.filter(|_| std::path::Path::new("/root/.local/share/wpx/profiles.json").exists()) {
+        let how = format!("sudo cp -rT /root/.local/share/wpx ~{u}/.local/share/wpx && sudo chown -R {u}: ~{u}/.local/share/wpx");
+        eprintln!("{}\n  {how}", if ru { "Профили, созданные через sudo, можно забрать себе:" } else { "To keep the profiles you made under sudo:" });
+    }
+    std::process::exit(1);
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
@@ -55,7 +84,9 @@ pub fn run() {
         .setup(|app| {
             let shared = monitor::Shared::new();
             app.manage(shared.clone());
-            tray::create(app.handle())?;
+            // Нет трея — не повод не запускаться: тогда крестик закрывает wpx совсем.
+            let tray = tray::create(app.handle()).inspect_err(|e| eprintln!("wpx: нет значка в трее: {e}")).is_ok();
+            TRAY.store(tray, Ordering::Relaxed);
             prefs::on_startup(app.handle(), &shared);
             // Перетащенные в окно файлы — пути от WebView2 (dropfiles.rs).
             #[cfg(windows)]
@@ -80,6 +111,10 @@ pub fn run() {
             // Крестик прячет окно в трей; выход — из меню трея.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
+                    if !TRAY.load(Ordering::Relaxed) {
+                        window.app_handle().exit(0);
+                        return;
+                    }
                     api.prevent_close();
                     let _ = window.hide();
                 }
