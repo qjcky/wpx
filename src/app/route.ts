@@ -11,9 +11,10 @@ import { esc } from "../core/ui";
 
 export const PROTO: Record<string, string> = {
   vless: "VLESS", hysteria2: "Hysteria2", wireguard: "AmneziaWG", trojan: "Trojan", ss: "Shadowsocks", http: "HTTP", socks5: "SOCKS5",
+  anytls: "AnyTLS", trusttunnel: "TrustTunnel", masque: "MASQUE",
 };
 /** Коротко — для тесных мест (строки путей, капсула выреза). */
-export const SHORT: Record<string, string> = { vless: "VLESS", hysteria2: "Hy2", wireguard: "AWG", trojan: "Trojan", ss: "SS", http: "HTTP", socks5: "SOCKS" };
+export const SHORT: Record<string, string> = { vless: "VLESS", hysteria2: "Hy2", wireguard: "AWG", trojan: "Trojan", ss: "SS", http: "HTTP", socks5: "SOCKS", anytls: "AnyTLS", trusttunnel: "TrustT", masque: "WARP" };
 
 /** Система этого ПК — подпись под узлом «ПК». */
 const OS = navigator.userAgent.includes("Linux") ? "Linux" : "Windows";

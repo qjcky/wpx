@@ -675,12 +675,18 @@ fn with_creds(targets: &mut [LegTarget], creds: &[(String, Creds)]) {
     }
 }
 
+/// Протокол, у которого сервер слушает TCP, — есть что проверить напрямую.
+/// (TrustTunnel и MASQUE бывают и по UDP — их не трогаем.)
+fn by_tcp(kind: &str) -> bool {
+    matches!(kind, "vless" | "trojan" | "ss" | "anytls")
+}
+
 /// Проверка VPN-точки: задержка всего пути через движок (`/proxies/:name/delay`)
 /// и, для первого звена по TCP, прямое соединение с сервером — чтобы отличить
 /// «сервер недоступен» (роутер, провайдер) от «протокол режут».
 async fn probe_vpn(t: &LegTarget, ctl: Option<&(String, String)>, first_hop: bool, bind: Option<std::net::IpAddr>) -> LegResult {
     let mut r = LegResult::default();
-    if first_hop && matches!(t.kind.as_str(), "vless" | "trojan" | "ss") {
+    if first_hop && by_tcp(&t.kind) {
         if let Ok(ip) = t.server.parse::<std::net::IpAddr>() {
             let t0 = Instant::now();
             let sock = if ip.is_ipv4() { tokio::net::TcpSocket::new_v4() } else { tokio::net::TcpSocket::new_v6() };
@@ -718,7 +724,7 @@ async fn probe_vpn(t: &LegTarget, ctl: Option<&(String, String)>, first_hop: boo
         }
         Err(e) => r.err = Some(e),
     }
-    if !r.ok && first_hop && r.connect_ms.is_none() && matches!(t.kind.as_str(), "vless" | "trojan" | "ss") {
+    if !r.ok && first_hop && r.connect_ms.is_none() && by_tcp(&t.kind) {
         r.err = Some(format!("{}:{} недоступен напрямую (роутер или провайдер)", t.server, t.port));
     } else if !r.ok && first_hop && r.connect_ms.is_some() && t.kind == "vless" {
         r.err = Some("сервер отвечает, а VLESS не проходит — режут протокол или сайт-прикрытие; смените прикрытие: «Серверы» → «Изменить VPN»".into());

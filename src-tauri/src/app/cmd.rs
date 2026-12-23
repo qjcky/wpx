@@ -343,7 +343,7 @@ fn rules_of(ch: &profiles::Chain) -> Vec<RouterRule> {
             }
         };
         let r = &mut out[i];
-        let ports = if e.kind.over_udp() { &mut r.udp } else { &mut r.tcp };
+        let ports = if e.over_udp() { &mut r.udp } else { &mut r.tcp };
         if !ports.contains(&e.port) {
             ports.push(e.port);
         }
@@ -393,7 +393,7 @@ pub async fn router_check(id: String) -> Result<Vec<RouterCheck>, String> {
             "{} :{}{} {}",
             e.kind.label(),
             e.port,
-            if e.kind.over_udp() { "/udp" } else { "" },
+            if e.over_udp() { "/udp" } else { "" },
             match r.median_ms {
                 Some(ms) if r.ok > 0 => format!("✓ {ms} мс"),
                 _ => format!("✗ {}", r.error.clone().unwrap_or_else(|| "нет ответа".into())),
@@ -884,7 +884,7 @@ pub async fn engine_deep_test(app: AppHandle, shared: tauri::State<'_, Shared>) 
             None => return Ok(ApplyResult::fail("В конфиге нет прокси")),
         }
     } else {
-        let mut v: Vec<(String, u16)> = hop.iter().filter(|(_, e)| !e.kind.over_udp()).map(|(_, e)| (e.server.clone(), e.port)).collect();
+        let mut v: Vec<(String, u16)> = hop.iter().filter(|(_, e)| !e.over_udp()).map(|(_, e)| (e.server.clone(), e.port)).collect();
         v.sort();
         v.dedup();
         v
@@ -892,7 +892,7 @@ pub async fn engine_deep_test(app: AppHandle, shared: tauri::State<'_, Shared>) 
     let mut res = engine_op(app, shared.inner().clone(), move || ops::deep_test(&tcp)).await;
     // UDP-точки (Hysteria2, AWG) TCP-коннектом не проверить — песочница через
     // физический адаптер (движок уже снова работает, ей он не нужен).
-    let udp: Vec<(String, crate::profiles::proto::Endpoint)> = hop.into_iter().filter(|(_, e)| e.kind.over_udp()).collect();
+    let udp: Vec<(String, crate::profiles::proto::Endpoint)> = hop.into_iter().filter(|(_, e)| e.over_udp()).collect();
     if res.ok && !udp.is_empty() {
         if let Ok(r) = crate::engine::sandbox::probe(eps(&udp), opts(true, 1)).await {
             let mut info: serde_json::Value = serde_json::from_str(res.info.as_deref().unwrap_or("{}")).unwrap_or_default();

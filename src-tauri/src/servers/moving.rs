@@ -123,7 +123,7 @@ pub(super) async fn run(from: &str, to: &str, clean_old: bool, log: &Log) -> Res
     let mut probe = vec![];
     if a.vless.is_some() || a.hy2.is_some() || a.awg.is_some() || a.xhttp.is_some() || a.mtproxy.is_some() {
         log("step", format!("Переезд «{}» → «{}»: ставлю VPN с прежними ключами", pl.from, pl.to));
-        let r = install(&b_id, Want { vless: a.vless.is_some(), hy2: a.hy2.is_some(), awg: a.awg.is_some(), xhttp: a.xhttp.is_some(), mtproxy: a.mtproxy.is_some(), harden: true, runtime: None, cover: None }, log).await;
+        let r = install(&b_id, Want { vless: a.vless.is_some(), hy2: a.hy2.is_some(), awg: a.awg.is_some(), xhttp: a.xhttp.is_some(), mtproxy: a.mtproxy.is_some(), harden: true, runtime: None, cover: None, awg3: false }, log).await;
         let r = match r {
             Ok(r) => r,
             Err(e) => {

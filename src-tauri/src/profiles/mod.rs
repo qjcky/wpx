@@ -2,6 +2,7 @@
 //! в Windows); пароли и ключи — только зашифрованными (см. «Хранилище
 //! секретов»). В интерфейс пароль не отдаётся никогда.
 
+pub mod https_vpn;
 pub mod proto;
 
 use base64::Engine as _;
@@ -162,8 +163,8 @@ pub fn chain_of(store: &Store, p: &Profile) -> Result<Chain, String> {
     // Вход без UDP (HTTP/SOCKS) не донесёт UDP-точки выхода (Hysteria2, AWG) —
     // берём только TCP-точки; нет таких — каскад невозможен.
     if let Some((_, e)) = entry.iter().find(|(_, e)| !e.kind.udp()) {
-        let kinds: Vec<&str> = exit.iter().filter(|(_, x)| x.kind.over_udp()).map(|(_, x)| x.kind.label()).collect();
-        exit.retain(|(_, x)| !x.kind.over_udp());
+        let kinds: Vec<&str> = exit.iter().filter(|(_, x)| x.over_udp()).map(|(_, x)| x.kind.label()).collect();
+        exit.retain(|(_, x)| !x.over_udp());
         if exit.is_empty() {
             return Err(format!(
                 "Выход «{}» работает только по UDP ({}), а вход «{}» ({}) UDP не передаёт — выберите другой вход или выход",
@@ -453,6 +454,8 @@ pub struct EndpointView {
     pub kind: crate::profiles::proto::Kind,
     pub label: String,
     pub summary: String,
+    /// Сам ходит к серверу по UDP (для игр и правил роутера).
+    pub over_udp: bool,
 }
 
 #[derive(Deserialize, Default)]
@@ -617,7 +620,7 @@ pub fn views(s: &Store) -> Vec<ProfileView> {
             endpoints: p
                 .endpoints
                 .iter()
-                .map(|e| EndpointView { kind: e.ep.kind, label: e.ep.label.clone(), summary: e.ep.summary() })
+                .map(|e| EndpointView { kind: e.ep.kind, label: e.ep.label.clone(), summary: e.ep.summary(), over_udp: e.ep.over_udp() })
                 .collect(),
             mode: p.mode.clone(),
             origin: p.origin.clone(),

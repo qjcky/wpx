@@ -191,7 +191,7 @@
         <div class="choose">
           <button type="button" class="choice" data-add="links">
             <b>VPN по ссылке или конфигу</b>
-            <span>vless://, hysteria2://, trojan://, ss://, ссылка vpn:// из AmneziaVPN или конфиг AmneziaWG (.conf)</span></button>
+            <span>vless://, hysteria2://, trojan://, anytls://, tt://, ss://, ссылка vpn:// из AmneziaVPN, конфиг AmneziaWG (.conf) или Cloudflare WARP (config.json от usque)</span></button>
           <button type="button" class="choice" data-add="server">
             <b>Свой сервер</b>
             <span>wpx сам поставит VPN на ваш VPS и создаст профиль</span></button>
@@ -208,7 +208,7 @@
       </section>
       <section class="card prof-edit" id="importer" hidden>
         <div class="card-head"><h2>VPN по ссылке или конфигу</h2></div>
-        <label class="field" title="Несколько конфигов AmneziaWG — через строку «---»"><span>Ссылки по одной на строку или конфиг AmneziaWG целиком</span>
+        <label class="field" title="Несколько конфигов AmneziaWG — через строку «---»"><span>Ссылки по одной на строку или файл целиком: конфиг AmneziaWG, config.json от usque</span>
           <textarea id="imText" class="mono" rows="6" spellcheck="false" placeholder="vless://…&#10;hysteria2://…&#10;vpn://… (AmneziaVPN → «Поделиться»)"></textarea></label>
         <ol class="im-list" id="imList"></ol>
         <label class="pref inline"><span class="t">Проверять мимо туннеля</span>

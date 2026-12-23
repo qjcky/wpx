@@ -74,7 +74,7 @@ async function loadProfiles() {
 function epLine(e: ProfileView["endpoints"][number], i: number) {
   const bits = e.summary.split(" · ");
   const addr = bits.pop() ?? "";
-  const udp = e.kind === "hysteria2" || e.kind === "awg" ? "/udp" : "";
+  const udp = e.over_udp ? "/udp" : "";
   const path = e.label.includes(" → ") ? e.label.split(" · ")[0] : "";
   return `<span title="${esc(e.label)}"><b>${i + 1}.</b> ${path ? `<i>${esc(path)}:</i> ` : ""}${esc(bits.join(" · "))} <em>${esc(addr)}${udp}</em></span>`;
 }

@@ -24,8 +24,8 @@ export function mockApi(): Api {
     { id: "p2", name: "Амстердам", server: "203.0.113.7", http_port: null, socks_port: null, username: "", has_password: false, primary: "http", fallback: false, https: false, tls_sni: "", tls_insecure: false, active: false, mode: "auto", cascade: null, origin: "", route: [],
       endpoints: [
         { kind: "vless", label: "ams-reality", summary: "VLESS · Reality · 203.0.113.7:443" },
-        { kind: "awg", label: "ams-awg", summary: "AmneziaWG · обфускация · 203.0.113.7:51820" },
-        { kind: "hysteria2", label: "ams-hy2", summary: "Hysteria2 · 203.0.113.7:8443" },
+        { kind: "awg", label: "ams-awg", summary: "AmneziaWG · обфускация · 203.0.113.7:51820", over_udp: true },
+        { kind: "hysteria2", label: "ams-hy2", summary: "Hysteria2 · 203.0.113.7:8443", over_udp: true },
       ] },
     { id: "p3", name: "Хельсинки", server: "198.51.100.9", http_port: null, socks_port: null, username: "", has_password: false, primary: "http", fallback: false, https: false, tls_sni: "", tls_insecure: false, active: false, mode: "fallback", cascade: null, origin: "server:s2", route: [],
       endpoints: [{ kind: "vless", label: "fi-reality", summary: "VLESS · Reality · 198.51.100.9:443" }] },
@@ -37,8 +37,8 @@ export function mockApi(): Api {
   profiles.push(cascadeOf("c1", "Амстердам → Хельсинки", "p2", "p3"));
   profiles.push({ id: "r1", name: "Хельсинки через каскад", server: "203.0.113.10", http_port: null, socks_port: null, username: "", has_password: false, primary: "http", fallback: false,
     https: false, tls_sni: "", tls_insecure: false, active: false, mode: "auto", cascade: null, origin: "route:s2", route: [], endpoints: [
-      { kind: "hysteria2", label: "Сингапур → Хельсинки · Hysteria2", summary: "Hysteria2 · 203.0.113.10:8443" },
-      { kind: "awg", label: "Сингапур → Хельсинки · AmneziaWG", summary: "AmneziaWG · обфускация · 203.0.113.10:9443" },
+      { kind: "hysteria2", label: "Сингапур → Хельсинки · Hysteria2", summary: "Hysteria2 · 203.0.113.10:8443", over_udp: true },
+      { kind: "awg", label: "Сингапур → Хельсинки · AmneziaWG", summary: "AmneziaWG · обфускация · 203.0.113.10:9443", over_udp: true },
       { kind: "vless", label: "Сингапур → Хельсинки · VLESS", summary: "VLESS · Reality · 203.0.113.10:8443" },
     ] });
 
@@ -231,7 +231,7 @@ export function mockApi(): Api {
     profileDelete: async (id) => { profiles = profiles.filter((p) => p.id !== id); return state(); },
     linksParse: async (text) => text.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).map((l) => {
       const kind = l.split("://")[0];
-      const known: Record<string, ProtoKind> = { vless: "vless", hysteria2: "hysteria2", hy2: "hysteria2", trojan: "trojan", ss: "shadowsocks" };
+      const known: Record<string, ProtoKind> = { vless: "vless", hysteria2: "hysteria2", hy2: "hysteria2", trojan: "trojan", ss: "shadowsocks", anytls: "anytls", tt: "trusttunnel" };
       const k = known[kind];
       return k
         ? { ok: true, kind: k, label: decodeURIComponent(l.split("#")[1] ?? k), summary: `${k.toUpperCase()} · ${l.split("@")[1]?.split(/[?/#]/)[0] ?? ""}`, udp: true, error: null }
@@ -239,7 +239,7 @@ export function mockApi(): Api {
     }),
     linksProbe: async (text) => {
       await later(null, 2500);
-      const n = text.split("\n").filter((l) => /^(vless|hysteria2|hy2|trojan|ss):\/\//.test(l.trim())).length;
+      const n = text.split("\n").filter((l) => /^(vless|hysteria2|hy2|trojan|ss|anytls|tt):\/\//.test(l.trim())).length;
       return Array.from({ length: n }, (_, i) => ({ index: i, label: `p${i}`, kind: "vless" as ProtoKind, summary: "", ok: i === 1 ? 0 : 3, rounds: 3,
         median_ms: i === 1 ? null : 300 + i * 170, best_ms: i === 1 ? null : 280 + i * 160, error: i === 1 ? "нет ответа (таймаут)" : null }));
     },

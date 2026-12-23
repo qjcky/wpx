@@ -14,7 +14,7 @@ export function setStreamer(on: boolean) {
 const DOTS = "••••••";
 /** Что прятать: ссылки подключения, UUID, IPv4, IPv6, длинные ключи. */
 const HIDE: [RegExp, string][] = [
-  [/\b(?:vless|vmess|trojan|ssr?|hysteria2?|hy2|tuic|wireguard|awg|tg|ssh):\/\/\S+/gi, DOTS],
+  [/\b(?:vless|vmess|trojan|ssr?|hysteria2?|hy2|tuic|wireguard|awg|anytls|tt|tg|ssh):\/\/\S+/gi, DOTS],
   [/\bhttps?:\/\/t\.me\/proxy\S*/gi, DOTS],
   [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, DOTS],
   [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "•••.•••.•••.•••"],

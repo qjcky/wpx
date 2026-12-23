@@ -62,17 +62,15 @@ const list = (s: string) => s.split(/[,\n]+/).map((x) => x.trim()).filter(Boolea
 /** Путь передаёт UDP (онлайн-играм он нужен): VPN, каскад, маршрут — да; HTTP/SOCKS — нет. */
 const udp = (p: ProfileView) => p.endpoints.length > 0 || !!p.cascade || p.route.length > 0;
 /** Точки, которые сами ходят по UDP: для игр лучше TCP (VLESS). */
-const UDP_KINDS = new Set(["awg", "hysteria2"]);
-const KIND_NAME: Record<string, string> = { awg: "AmneziaWG", hysteria2: "Hysteria2" };
-const hasUdpPoints = (p: ProfileView) => p.endpoints.some((e) => UDP_KINDS.has(e.kind)) || !!p.cascade || p.route.length > 0;
+const hasUdpPoints = (p: ProfileView) => p.endpoints.some((e) => e.over_udp) || !!p.cascade || p.route.length > 0;
 
 /** Что в профиле для игры: точки по UDP или только по TCP. */
 function forGames(p: ProfileView) {
   if (!udp(p)) return "прокси без UDP — онлайн-играм не подойдёт";
   if (p.cascade) return "каскад";
   if (p.route.length) return "маршрут";
-  const u = [...new Set(p.endpoints.map((e) => e.kind).filter((k) => UDP_KINDS.has(k)))].map((k) => KIND_NAME[k]);
-  return u.length ? `${u.join(", ")} — по UDP, для игр хорошо` : "только VLESS (TCP) — при потерях пакетов игра подлагивает";
+  const names = (udp: boolean) => [...new Set(p.endpoints.filter((e) => !!e.over_udp === udp).map((e) => e.summary.split(" · ")[0]))].join(", ");
+  return names(true) ? `${names(true)} — по UDP, для игр хорошо` : `только ${names(false)} (TCP) — при потерях пакетов игра подлагивает`;
 }
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2);
 

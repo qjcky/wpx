@@ -284,6 +284,9 @@ async function submitAdd(ev: Event) {
 
 // ─── Установка ───────────────────────────────────────────────────
 
+/** Маскировка AmneziaWG 3.1 (защита заголовков); раньше wpx ставил 2.0. */
+const awg31 = (s: ServerView) => !!s.awg?.obf.some(([k]) => k.toLowerCase() === "headerprotectionkey");
+
 /** AWG — в Docker; нет Docker — wpx поставит его сам (Debian/Ubuntu). */
 const awgFits = (s: ServerView) => s.facts?.arch === "x86_64" && (!!s.facts?.docker || !!s.facts?.apt);
 
@@ -294,6 +297,7 @@ async function install(s: ServerView) {
   // XHTTP и MTProxy — в Docker (образы под все архитектуры); нет Docker — поставим.
   const boxOk = !!f?.docker || !!f?.apt;
   const awgOk = awgFits(s);
+  const awgGuests = s.guests.filter((g) => g.awg_ip).length;
   const guarded = !!f && f.cc === "bbr" && (f.autoupd || !f.apt) && (f.f2b || !f.apt) && f.tcpfix !== "no";
   // Сайт-прикрытие VLESS и XHTTP: заблокируют его в России — VLESS перестанет проходить.
   const cover = s.vless?.dest ?? s.xhttp?.dest ?? "";
@@ -305,6 +309,8 @@ async function install(s: ServerView) {
     <label class="chk"><input type="checkbox" id="miHy2" ${fresh || s.hy2 ? "checked" : ""}><span><b>Hysteria2</b> — быстрый на плохих каналах (UDP; у части провайдеров режут)</span></label>
     <label class="chk${boxOk ? "" : " off"}"><input type="checkbox" id="miXhttp" ${boxOk && (fresh || s.xhttp) ? "checked" : ""} ${boxOk ? "" : "disabled"}><span><b>VLESS + XHTTP + Reality</b> — самый стойкий к DPI транспорт: запрос и ответ разными потоками, без рисунка «TLS в TLS» (TCP, Xray)</span></label>
     <label class="chk${awgOk ? "" : " off"}"><input type="checkbox" id="miAwg" ${awgOk && (fresh || s.awg) ? "checked" : ""} ${awgOk ? "" : "disabled"}><span><b>AmneziaWG</b> — WireGuard с обфускацией, очень быстрый (UDP)${!awgOk ? " — пока только для x86_64" : f?.docker ? "" : ". Docker на сервере нет — wpx поставит его сам"}</span></label>
+    ${s.awg && !awg31(s) ? `<label class="chk sub"><input type="checkbox" id="miAwg3" ${awgGuests ? "" : "checked"}><span><b>Маскировка AmneziaWG 3.1</b> — новая: её рисунок не узнать ни по заголовкам, ни по размерам пакетов. ${awgGuests
+      ? `Доступы AmneziaWG (${awgGuests}) перестанут работать — раздайте их заново через «Поделиться»; приложениям нужна версия с 3.1` : "Профиль на этом ПК обновится сам, на других ПК обновите wpx, потом профиль"}</span></label>` : ""}
     <label class="chk${boxOk ? "" : " off"}"><input type="checkbox" id="miMtg" ${boxOk && s.mtproxy ? "checked" : ""} ${boxOk ? "" : "disabled"}><span><b>MTProxy для Telegram</b> — ссылка открывается прямо в Telegram, без VPN-приложения; маскируется под обычный HTTPS (FakeTLS)</span></label>
     <label class="field mi-cover"><span>Сайт-прикрытие VLESS и XHTTP — под соединение с ним маскируется VPN</span>
       <select id="miCover">${cover ? `<option value="">оставить ${esc(cover)}</option>` : '<option value="">подобрать самый быстрый с сервера</option>'}
@@ -319,7 +325,8 @@ async function install(s: ServerView) {
   const xhttp = $<HTMLInputElement>("miXhttp").checked, mtg = $<HTMLInputElement>("miMtg").checked;
   const hard = $<HTMLInputElement>("miHarden");
   const cov = $<HTMLSelectElement>("miCover").value;
-  const r = await runOp(`Установка на «${s.name}»`, () => api.serverInstall(s.id, vless, hy2, awg, xhttp, mtg, hard.checked && !hard.disabled, cov), probeHtml);
+  const awg3 = !!(document.getElementById("miAwg3") as HTMLInputElement | null)?.checked;
+  const r = await runOp(`Установка на «${s.name}»`, () => api.serverInstall(s.id, vless, hy2, awg, xhttp, mtg, hard.checked && !hard.disabled, cov, awg3), probeHtml);
   if (r) { st = r.state; render(); }
 }
 

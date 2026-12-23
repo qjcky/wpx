@@ -27,8 +27,8 @@ themselves if the tunnel does not come up. Split tunneling per app and per site 
 the profile you choose — VPN, proxy, directly or blocked. It also deploys and maintains VPN servers on your own VPS
 over SSH — no panel, no agent on the server.
 
-Protocols: **VLESS + Reality**, **XHTTP + Reality**, **Hysteria2**, **AmneziaWG** (WireGuard with obfuscation),
-Trojan, Shadowsocks, MTProxy, HTTP(S) and SOCKS5 proxies; cascades (multi-hop) and routes with automatic failover.
+Protocols: **VLESS + Reality**, **XHTTP + Reality**, **Hysteria2**, **AmneziaWG 3.1** (WireGuard with obfuscation),
+AnyTLS, TrustTunnel, MASQUE (Cloudflare WARP), Trojan, Shadowsocks, MTProxy, HTTP(S) and SOCKS5 proxies; cascades (multi-hop) and routes with automatic failover.
 
 Windows 10/11 and Linux (x86-64). Interface in Russian and English. Free and open source (GPL-3.0).
 
@@ -85,8 +85,8 @@ Windows 10/11 and Linux (x86-64). Interface in Russian and English. Free and ope
 - Watchdog, start before sign-in, IPv6 through the tunnel or blocked, UDP/QUIC policy.
 
 **Profiles**
-- Import links: VLESS + Reality, XHTTP + Reality, Hysteria2 (with port hopping), Trojan, Shadowsocks, AmneziaWG configs,
-  `vpn://` from AmneziaVPN, HTTP(S) and SOCKS5 proxies.
+- Import links: VLESS + Reality, XHTTP + Reality, Hysteria2 (with port hopping), Trojan, AnyTLS, Shadowsocks, AmneziaWG configs,
+  `vpn://` from AmneziaVPN, `tt://` from TrustTunnel, Cloudflare WARP (`config.json` from usque), HTTP(S) and SOCKS5 proxies.
 - Cascades (entry → exit), multi-hop routes, a reserve profile that takes over automatically, fixed exit IPs.
 - Sandbox checks of every endpoint before anything changes on the PC; trial run of a profile without touching the system.
 

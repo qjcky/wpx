@@ -62,7 +62,7 @@ export interface Api {
   /** Отпечаток ключа нового сервера — до входа, пароль не отправляется. */
   serverFingerprint(host: string, port: number | null, via: string | null): Promise<HostKey>;
   serverInspect(id: string): Promise<ServersState>;
-  serverInstall(id: string, vless: boolean, hy2: boolean, awg: boolean, xhttp: boolean, mtproxy: boolean, harden: boolean, cover?: string): Promise<ServerOpResult>;
+  serverInstall(id: string, vless: boolean, hy2: boolean, awg: boolean, xhttp: boolean, mtproxy: boolean, harden: boolean, cover?: string, awg3?: boolean): Promise<ServerOpResult>;
   /** Профиль этого ПК из уже настроенного сервера — сервер не меняется. */
   serverProfile(id: string): Promise<ServerOpResult>;
   serverMtproxyLink(id: string): Promise<{ link: string; web: string; qr: string }>;
@@ -185,7 +185,7 @@ export async function tauriApi(): Promise<Api> {
     serverAdd: (input) => invoke<ServersState>("server_add", { input }),
     serverFingerprint: (host, port, via) => invoke<HostKey>("server_fingerprint", { host, port, via }),
     serverInspect: (id) => invoke<ServersState>("server_inspect", { id }),
-    serverInstall: (id, vless, hy2, awg, xhttp, mtproxy, harden, cover) => invoke<ServerOpResult>("server_install", { id, vless, hy2, awg, xhttp, mtproxy, harden, cover: cover || null }),
+    serverInstall: (id, vless, hy2, awg, xhttp, mtproxy, harden, cover, awg3) => invoke<ServerOpResult>("server_install", { id, vless, hy2, awg, xhttp, mtproxy, harden, cover: cover || null, awg3: !!awg3 }),
     serverProfile: (id) => invoke<ServerOpResult>("server_profile", { id }),
     serverMtproxyLink: (id) => invoke<{ link: string; web: string; qr: string }>("server_mtproxy_link", { id }),
     serverHarden: (id, what) => invoke<ServersState>("server_harden", { id, what }),

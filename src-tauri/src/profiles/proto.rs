@@ -1,6 +1,7 @@
 //! Протоколы подключения: модель «точки подключения», разбор ссылок
-//! (`vless://`, `hysteria2://`, `trojan://`, `ss://`, `http://`, `socks5://`)
-//! и конфигов AmneziaWG, сборка секции прокси для mihomo.
+//! (`vless://`, `hysteria2://`, `trojan://`, `ss://`, `http://`, `socks5://`;
+//! `anytls://`, `tt://` и MASQUE — в https_vpn.rs) и конфигов AmneziaWG,
+//! сборка секции прокси для mihomo.
 //!
 //! Всё здесь — чистые функции без ввода-вывода: их проверяют тесты, а
 //! пригодность итогового конфига — `mihomo -t` (см. sandbox).
@@ -13,6 +14,8 @@ use percent_encoding::percent_decode_str;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+use super::https_vpn;
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
@@ -24,6 +27,10 @@ pub enum Kind {
     Shadowsocks,
     /// AmneziaWG (обфусцированный WireGuard); без параметров — обычный WireGuard.
     Awg,
+    Anytls,
+    Trusttunnel,
+    /// Cloudflare WARP по HTTP/3 или HTTP/2.
+    Masque,
 }
 
 impl Kind {
@@ -36,16 +43,14 @@ impl Kind {
             Kind::Trojan => "Trojan",
             Kind::Shadowsocks => "Shadowsocks",
             Kind::Awg => "AmneziaWG",
+            Kind::Anytls => "AnyTLS",
+            Kind::Trusttunnel => "TrustTunnel",
+            Kind::Masque => "MASQUE",
         }
     }
     /// Пропускает UDP (звонки, игры, QUIC).
     pub fn udp(self) -> bool {
         !matches!(self, Kind::Http | Kind::Socks5)
-    }
-    /// Сам ходит к серверу по UDP: в каскаде такому выходу нужен вход,
-    /// который передаёт UDP.
-    pub fn over_udp(self) -> bool {
-        matches!(self, Kind::Hysteria2 | Kind::Awg)
     }
 }
 
@@ -66,7 +71,18 @@ pub struct Endpoint {
 }
 
 impl Endpoint {
-    fn new(kind: Kind, server: &str, port: u16) -> Self {
+    /// Сам ходит к серверу по UDP: в каскаде такому выходу нужен вход,
+    /// который передаёт UDP.
+    pub fn over_udp(&self) -> bool {
+        match self.kind {
+            Kind::Hysteria2 | Kind::Awg => true,
+            Kind::Trusttunnel => self.params.get("quic") == Some(&json!(true)),
+            Kind::Masque => self.params.get("network") != Some(&json!("h2")),
+            _ => false,
+        }
+    }
+
+    pub(super) fn new(kind: Kind, server: &str, port: u16) -> Self {
         Self {
             kind,
             label: String::new(),
@@ -88,7 +104,9 @@ impl Endpoint {
         if self.params.contains_key("reality-opts") {
             bits.push("Reality".into());
         }
-        if let Some(n) = self.params.get("network").and_then(|v| v.as_str()) {
+        if matches!(self.kind, Kind::Trusttunnel | Kind::Masque) {
+            bits.push(if self.over_udp() { "HTTP/3" } else { "HTTP/2" }.into());
+        } else if let Some(n) = self.params.get("network").and_then(|v| v.as_str()) {
             if n != "tcp" {
                 bits.push(n.to_string());
             }
@@ -105,15 +123,15 @@ impl Endpoint {
 
 // ─── Разбор ──────────────────────────────────────────────────────
 
-fn dec(s: &str) -> String {
+pub(super) fn dec(s: &str) -> String {
     percent_decode_str(s).decode_utf8_lossy().into_owned()
 }
 
-fn q(u: &url::Url, k: &str) -> Option<String> {
+pub(super) fn q(u: &url::Url, k: &str) -> Option<String> {
     u.query_pairs().find(|(a, _)| a == k).map(|(_, v)| v.into_owned()).filter(|v| !v.is_empty())
 }
 
-fn truthy(v: Option<String>) -> bool {
+pub(super) fn truthy(v: Option<String>) -> bool {
     matches!(v.as_deref(), Some("1") | Some("true") | Some("yes"))
 }
 
@@ -123,7 +141,7 @@ fn host_port(u: &url::Url) -> Result<(String, u16), String> {
     Ok((host, port))
 }
 
-fn label_of(u: &url::Url, ep: &Endpoint) -> String {
+pub(super) fn label_of(u: &url::Url, ep: &Endpoint) -> String {
     u.fragment().map(dec).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| ep.summary())
 }
 
@@ -139,6 +157,8 @@ pub fn parse(input: &str) -> Result<Endpoint, String> {
         "hysteria2" | "hy2" => parse_hy2(s),
         "trojan" => parse_trojan(s),
         "ss" => parse_ss(s),
+        "anytls" => https_vpn::parse_anytls(s),
+        "tt" => https_vpn::parse_trusttunnel(s).into_iter().next().unwrap_or_else(|| Err("пустая ссылка tt://".into())),
         "http" | "https" | "socks5" | "socks5h" | "socks" => parse_basic(s),
         "vpn" => parse_amnezia(s).into_iter().next().unwrap_or_else(|| Err("пустая ссылка vpn://".into())),
         "" => Err("Не похоже на ссылку: нет схемы вида vless://".into()),
@@ -151,11 +171,21 @@ pub fn parse_many(input: &str) -> Vec<Result<Endpoint, String>> {
     if input.contains("[Interface]") {
         return vec![parse_awg_conf(input)];
     }
+    if input.trim_start().starts_with('{') {
+        return match serde_json::from_str::<Value>(input) {
+            Ok(j) if j.get("endpoint_pub_key").is_some() => https_vpn::parse_usque(&j),
+            _ => vec![Err("Файл не распознан: из JSON wpx понимает только config.json программы usque (Cloudflare WARP)".into())],
+        };
+    }
     input
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .flat_map(|l| if l.starts_with("vpn://") { parse_amnezia(l) } else { vec![parse(l)] })
+        .flat_map(|l| match l.split("://").next() {
+            Some("vpn") => parse_amnezia(l),
+            Some("tt") => https_vpn::parse_trusttunnel(l),
+            _ => vec![parse(l)],
+        })
         .collect()
 }
 
@@ -431,6 +461,19 @@ fn parse_basic(s: &str) -> Result<Endpoint, String> {
     Ok(ep)
 }
 
+/// Параметры AmneziaWG 3 и 3.1: ключ в `.conf` → поле mihomo.
+pub const AWG3_KEYS: &[(&str, &str)] = &[
+    ("HeaderProtectionKey", "header-protection-key"),
+    ("ContentPaddingAddition", "content-padding-addition"),
+    ("RekeyAfterTime", "rekey-after-time"),
+    ("RekeyTimeout", "rekey-timeout"),
+    ("RejectAfterTime", "reject-after-time"),
+    ("KeepaliveTimeout", "keepalive-timeout"),
+    ("MaxHandshakeAttempts", "max-handshake-attempts"),
+    ("RandomTrailers", "random-trailers"),
+    ("DisableCookies", "disable-cookies"),
+];
+
 /// Конфиг AmneziaWG / WireGuard (`[Interface]` + `[Peer]`).
 pub fn parse_awg_conf(s: &str) -> Result<Endpoint, String> {
     let mut sect = String::new();
@@ -492,7 +535,8 @@ pub fn parse_awg_conf(s: &str) -> Result<Endpoint, String> {
     if let Some(mtu) = gi("mtu").and_then(|m| m.parse::<u32>().ok()) {
         ep.params.insert("mtu".into(), json!(mtu));
     }
-    if let Some(ka) = gp("persistentkeepalive").and_then(|m| m.parse::<u32>().ok()) {
+    // В AmneziaWG 3 бывает диапазон «25-35» — движку даём нижнюю границу.
+    if let Some(ka) = gp("persistentkeepalive").and_then(|m| m.split('-').next()?.trim().parse::<u32>().ok()) {
         ep.params.insert("persistent-keepalive".into(), json!(ka));
     }
     // Параметры обфускации AmneziaWG: числа — числами, I1…I5 — строками.
@@ -505,6 +549,18 @@ pub fn parse_awg_conf(s: &str) -> Result<Endpoint, String> {
             };
             awg.insert(k.into(), val);
         }
+    }
+    // AmneziaWG 3 и 3.1: движку нужно сказать версию, иначе он говорит на
+    // прежнем языке и сервер его не понимает.
+    let mut v3 = false;
+    for (k, name) in AWG3_KEYS {
+        if let Some(v) = gi(&k.to_ascii_lowercase()).filter(|v| !v.is_empty()) {
+            awg.insert((*name).into(), match v.as_str() { "on" => json!(true), "off" => json!(false), _ => json!(v) });
+            v3 = true;
+        }
+    }
+    if v3 {
+        awg.insert("version".into(), json!(3));
     }
     if !awg.is_empty() {
         ep.params.insert("amnezia-wg-option".into(), Value::Object(awg));
@@ -527,6 +583,9 @@ pub fn to_mihomo(ep: &Endpoint, name: &str) -> Value {
         Kind::Trojan => "trojan",
         Kind::Shadowsocks => "ss",
         Kind::Awg => "wireguard",
+        Kind::Anytls => "anytls",
+        Kind::Trusttunnel => "trusttunnel",
+        Kind::Masque => "masque",
     };
     o.insert("type".into(), json!(ty));
     o.insert("server".into(), json!(ep.server));
@@ -538,8 +597,8 @@ pub fn to_mihomo(ep: &Endpoint, name: &str) -> Value {
             o.insert("packet-encoding".into(), json!("xudp"));
         }
     }
-    if ep.kind == Kind::Awg {
-        // WireGuard везёт IP-пакеты, а не имена: если резолвить на ПК, под
+    if matches!(ep.kind, Kind::Awg | Kind::Masque) {
+        // Они везут IP-пакеты, а не имена: если резолвить на ПК, под
         // TUN с fake-ip получится адрес 198.18.x, которого на сервере нет.
         // Резолвим имена через сам туннель.
         o.insert("remote-dns-resolve".into(), json!(true));
@@ -642,6 +701,19 @@ mod tests {
         assert_eq!(m["private-key"], "cPrivKey=");
         assert_eq!(m["pre-shared-key"], "psk=");
         assert_eq!(m["udp"], true);
+    }
+
+    /// Доступ из AmneziaVPN 5 (сервер 3.1): новые параметры доходят до движка.
+    #[test]
+    fn awg3_conf() {
+        let c = "[Interface]\nPrivateKey = c=\nAddress = 10.8.1.2/32\nJc = 5\nJmin = 10\nJmax = 50\nS1 = 12\nS2 = 12\nS3 = 12\nS4 = 12\nH1 = 1\nH2 = 2\nH3 = 3\nH4 = 4\nHeaderProtectionKey = aGVsbG8=\nRekeyAfterTime = 100-120\nRandomTrailers = on\nDisableCookies = off\n\n[Peer]\nPublicKey = s=\nEndpoint = 203.0.113.9:55424\nPersistentKeepalive = 25-35\n";
+        let ep = parse(c).unwrap();
+        let o = &ep.params["amnezia-wg-option"];
+        assert_eq!((o["version"].as_u64(), o["header-protection-key"].as_str(), o["rekey-after-time"].as_str()), (Some(3), Some("aGVsbG8="), Some("100-120")));
+        assert_eq!((o["random-trailers"].as_bool(), o["disable-cookies"].as_bool(), ep.params["persistent-keepalive"].as_u64()), (Some(true), Some(false), Some(25)));
+        // Прежние версии — без номера: движок говорит с ними по-старому.
+        let old = parse(&c.lines().filter(|l| !["Header", "Rekey", "Random", "Disable"].iter().any(|k| l.starts_with(k))).collect::<Vec<_>>().join("\n")).unwrap();
+        assert!(old.params["amnezia-wg-option"].get("version").is_none());
     }
 
     /// Ссылка как у AmneziaVPN: JSON → qCompress (длина + zlib) → base64url.

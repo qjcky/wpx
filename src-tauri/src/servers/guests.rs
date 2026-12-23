@@ -97,8 +97,8 @@ pub(super) fn qr_svg(text: &str) -> String {
 fn guest_awg_conf(a: &Awg, k: &GuestKeys, ip: u8, host: &str, port: u16, via: bool) -> String {
     format!(
         "[Interface]\nPrivateKey = {}\nAddress = {AWG_NET}.{ip}/32\nDNS = 1.1.1.1, 1.0.0.1\n{}{}\n\
-         [Peer]\nPublicKey = {}\nPresharedKey = {}\nEndpoint = {at}\nAllowedIPs = 0.0.0.0/0, ::/0\nPersistentKeepalive = 25\n",
-        k.awg_private, mtu_line(via), obf_lines(a), a.server_public, k.awg_psk, at = host_port(host, port)
+         [Peer]\nPublicKey = {}\nPresharedKey = {}\nEndpoint = {at}\nAllowedIPs = 0.0.0.0/0, ::/0\nPersistentKeepalive = {}\n",
+        k.awg_private, a.mtu_line(via), obf_lines(a), a.server_public, k.awg_psk, a.keepalive(), at = host_port(host, port)
     )
 }
 
@@ -121,7 +121,7 @@ fn share_of(st: &Store, x: &Server, sec: &Secrets, g: &Guest) -> Result<Share, S
     let mut items = vec![];
     if let (true, Some(a), Some(port)) = (g.awg_ip > 0, &x.awg, ports.awg) {
         let text = guest_awg_conf(a, k, g.awg_ip, &host, port, g.via.is_some());
-        items.push(ShareItem { kind: "awg", title: "AmneziaWG", qr: qr_svg(&text), text, apps: "AmneziaWG, AmneziaVPN (iPhone, Android, Windows, macOS)" });
+        items.push(ShareItem { kind: "awg", title: "AmneziaWG", qr: qr_svg(&text), text, apps: if a.v3() { "AmneziaWG 3.1 или AmneziaVPN 5 и новее (iPhone, Android, Windows, macOS)" } else { "AmneziaWG, AmneziaVPN (iPhone, Android, Windows, macOS)" } });
     }
     if let (true, Some(v), Some(port)) = (g.vless, &x.vless, ports.vless) {
         let text = format!(

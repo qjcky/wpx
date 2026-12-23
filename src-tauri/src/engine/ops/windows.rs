@@ -197,7 +197,7 @@ foreach ($p in $cfg.proxies) {
   # Cascade hops behind an entry cannot be reached directly; UDP protocols
   # (Hysteria2, AWG) are invisible to a TCP check - treat as unknown, allow restart.
   if ($p.'dialer-proxy') { continue }
-  if (@('hysteria2', 'wireguard', 'tuic') -contains [string]$p.type) { $udp = $true; continue }
+  if (@('hysteria2', 'wireguard', 'masque', 'trusttunnel') -contains [string]$p.type) { $udp = $true; continue }
   $c = [Net.Sockets.TcpClient]::new()
   try { if ($c.ConnectAsync([string]$p.server, [int]$p.port).Wait(4000) -and $c.Connected) { $ok = $true } } catch {} finally { $c.Dispose() }
   if ($ok) { break }

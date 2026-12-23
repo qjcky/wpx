@@ -238,7 +238,9 @@ pub fn parse_engine_config(text: &str) -> Result<EngineConfig, String> {
 
     let facts = EngineFacts {
         server: proxies.first().map(|p| p.server.clone()).unwrap_or_default(),
-        exits: proxies.iter().filter(|p| !p.name.starts_with("wpx-in-")).map(|p| p.server.clone()).collect(),
+        // У MASQUE сайты видят адрес Cloudflare, а не сервера, к которому
+        // подключаемся: имя вместо IP значит «любой адрес — свой».
+        exits: proxies.iter().filter(|p| !p.name.starts_with("wpx-in-")).map(|p| if p.kind == "masque" { "cloudflare".into() } else { p.server.clone() }).collect(),
         active_kind,
         strict_route: b(tun, "strict-route"),
         tun_enabled: b(tun, "enable"),

@@ -316,7 +316,7 @@ pub fn game_rules(n: &NetSettings) -> Vec<RouteRule> {
 /// Выходы профиля игры, которые сами ходят по UDP (имена, как в конфиге).
 fn game_points(ch: &Chain, extras: &[Extra], target: &str) -> Vec<String> {
     let pick = |pts: Vec<(String, &crate::profiles::proto::Endpoint, bool)>| -> Vec<String> {
-        pts.into_iter().filter(|(_, e, entry)| !entry && e.kind.over_udp()).map(|(n, ..)| n).collect()
+        pts.into_iter().filter(|(_, e, entry)| !entry && e.over_udp()).map(|(n, ..)| n).collect()
     };
     match extras.iter().find(|x| Some(x.chain.id.as_str()) == target.strip_prefix("profile:")) {
         Some(x) => pick(extra_points(x)),
@@ -693,7 +693,8 @@ pub fn exits() -> Vec<(ExitView, Vec<crate::profiles::proto::Endpoint>)> {
     let mut out: Vec<(ExitView, Vec<crate::profiles::proto::Endpoint>)> = vec![];
     for p in st.profiles.iter().filter(|p| p.cascade.is_none() && p.route.is_empty()) {
         let Ok(eps) = crate::profiles::endpoints_of(p) else { continue };
-        for (_, e) in eps {
+        // У Cloudflare выход — не тот адрес, к которому подключаемся, и он меняется.
+        for (_, e) in eps.into_iter().filter(|(_, e)| e.kind != crate::profiles::proto::Kind::Masque) {
             let ip = exit_ip(&e, &servers);
             let via = (ip != e.server).then(|| servers.iter().find(|s| s.host == e.server).map(|s| s.name.clone()).unwrap_or(e.server.clone()));
             let way = format!("{}{}", e.kind.label(), via.map(|v| format!(" через {v}")).unwrap_or_default());

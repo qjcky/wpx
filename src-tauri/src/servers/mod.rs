@@ -57,11 +57,6 @@ const AWG_NET: &str = "10.66.0";
 /// фрагменты теряются — рукопожатие проходит, а загрузка стоит.
 const AWG_MTU_VIA: u16 = 1280;
 
-/// Строка MTU в [Interface]: только через вход (напрямую — как в AmneziaVPN).
-fn mtu_line(via: bool) -> String {
-    if via { format!("MTU = {AWG_MTU_VIA}\n") } else { String::new() }
-}
-
 // ─── Модель ──────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -370,38 +365,43 @@ fn rnd_in(lo: u32, hi: u32) -> u32 {
     lo + u32::from_le_bytes([b[0], b[1], b[2], b[3]]) % (hi - lo + 1)
 }
 
-/// Обфускация AmneziaWG 1.5/2.0 (то, что понимает mihomo): мусорные пакеты
-/// перед рукопожатием (Jc/Jmin/Jmax), сдвиги размеров всех четырёх типов
-/// пакетов (S1–S4), свои заголовки (H1–H4, одиночные числа — их понимают все
-/// версии) и I1 — первым уходит пакет, похожий на DNS-запрос.
-/// Правила AWG: Jmin < Jmax ≤ 1280, H1–H4 разные и > 4, размеры пакетов
-/// init 148+S1, response 92+S2, cookie 64+S3, data 32+S4 — все разные.
+/// Маскировка AmneziaWG 3.1 — как у AmneziaVPN 5: служебные заголовки
+/// зашифрованы своим ключом (HeaderProtectionKey), к каждому пакету —
+/// случайный хвост, сроки рукопожатий плавают, на чужие пробы сервер молчит.
+/// С защитой заголовков H1–H4 не видны, поэтому обычные, а S1–S4 нужны не
+/// меньше 12 и одинаковые: размеры и так случайные. I1 — первым уходит
+/// пакет, похожий на DNS-запрос. Нужны приложения с 3.1 (лето 2026 и новее).
 fn awg_obf() -> Vec<(String, String)> {
-    let jc = rnd_in(4, 8);
-    let jmin = rnd_in(40, 70);
-    let jmax = rnd_in(jmin + 20, 160);
-    let (mut s1, mut s2, mut s3, mut s4);
-    loop {
-        (s1, s2, s3, s4) = (rnd_in(15, 120), rnd_in(15, 120), rnd_in(10, 60), rnd_in(4, 20));
-        let sizes = [148 + s1, 92 + s2, 64 + s3, 32 + s4];
-        if (0..4).all(|i| (i + 1..4).all(|j| sizes[i] != sizes[j])) {
-            break;
-        }
-    }
-    let mut h: Vec<u32> = vec![];
-    while h.len() < 4 {
-        let v = rnd_in(5, 0x7fff_ffff);
-        if !h.contains(&v) {
-            h.push(v);
-        }
-    }
-    let mut o: Vec<(String, String)> = [("Jc", jc), ("Jmin", jmin), ("Jmax", jmax), ("S1", s1), ("S2", s2), ("S3", s3), ("S4", s4)]
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect();
-    o.extend(h.iter().enumerate().map(|(i, v)| (format!("H{}", i + 1), v.to_string())));
-    o.push(("I1".into(), dns_signature()));
+    let own = |k: &str, v: String| (k.to_string(), v);
+    let mut o = vec![own("Jc", rnd_in(4, 6).to_string())];
+    o.extend([("Jmin", "10"), ("Jmax", "50"), ("S1", "12"), ("S2", "12"), ("S3", "12"), ("S4", "12"), ("H1", "1"), ("H2", "2"), ("H3", "3"), ("H4", "4")].map(|(k, v)| own(k, v.into())));
+    o.push(own("I1", dns_signature()));
+    o.push(own("HeaderProtectionKey", B64.encode(rnd(32))));
+    o.extend(
+        [
+            ("RekeyAfterTime", "100-120"), ("RekeyTimeout", "3-7"), ("RejectAfterTime", "150-180"), ("KeepaliveTimeout", "5-15"),
+            ("MaxHandshakeAttempts", "15-20"), ("RandomTrailers", "on"), ("DisableCookies", "on"),
+        ]
+        .map(|(k, v)| own(k, v.into())),
+    );
     o
+}
+
+impl Awg {
+    /// Маскировка поколения 3: её понимают не все приложения.
+    fn v3(&self) -> bool {
+        self.obf.iter().any(|(k, _)| k.eq_ignore_ascii_case("HeaderProtectionKey"))
+    }
+
+    /// Строка MTU: через вход и у версии 3 пакеты поменьше — к ним добавляются
+    /// лишние байты, и на обычном размере они дробились бы в пути.
+    fn mtu_line(&self, via: bool) -> String {
+        if via || self.v3() { format!("MTU = {AWG_MTU_VIA}\n") } else { String::new() }
+    }
+
+    fn keepalive(&self) -> &'static str {
+        if self.v3() { "25-35" } else { "25" }
+    }
 }
 
 /// I1: заголовок DNS-запроса (id случайный) к обычному сайту — первый пакет
@@ -432,11 +432,11 @@ fn awg_server_conf(s: &Server, a: &Awg, sec: &Secrets) -> Result<String, String>
         }
     }
     Ok(format!(
-        "[Interface]\nPrivateKey = {}\nAddress = {AWG_NET}.1/24\nListenPort = {}\n{}\
+        "[Interface]\nPrivateKey = {}\nAddress = {AWG_NET}.1/24\nListenPort = {}\n{}{}\
          PostUp = iptables -t nat -A POSTROUTING -s {AWG_NET}.0/24 -o eth0 -j MASQUERADE; iptables -A FORWARD -i %i -o %i -j DROP; iptables -A FORWARD -i %i -j ACCEPT; iptables -A FORWARD -o %i -j ACCEPT\n\
          PostDown = iptables -t nat -D POSTROUTING -s {AWG_NET}.0/24 -o eth0 -j MASQUERADE; iptables -D FORWARD -i %i -o %i -j DROP; iptables -D FORWARD -i %i -j ACCEPT; iptables -D FORWARD -o %i -j ACCEPT\n\n\
          [Peer]\nPublicKey = {client_pub}\nPresharedKey = {}\nAllowedIPs = {AWG_NET}.2/32\n{peers}",
-        sec.awg_server_private, a.port, obf_lines(a), sec.awg_psk
+        sec.awg_server_private, a.port, a.mtu_line(false), obf_lines(a), sec.awg_psk
     ))
 }
 
@@ -458,8 +458,8 @@ fn host_port(host: &str, port: u16) -> String {
 fn awg_client_conf(a: &Awg, private: &str, psk: &str, ip: u8, host: &str, port: u16, via: bool) -> String {
     format!(
         "[Interface]\nPrivateKey = {private}\nAddress = {AWG_NET}.{ip}/32\nDNS = 1.1.1.1\n{}{}\n\
-         [Peer]\nPublicKey = {}\nPresharedKey = {psk}\nEndpoint = {at}\nAllowedIPs = 0.0.0.0/0\nPersistentKeepalive = 25\n",
-        mtu_line(via), obf_lines(a), a.server_public, at = host_port(host, port)
+         [Peer]\nPublicKey = {}\nPresharedKey = {psk}\nEndpoint = {at}\nAllowedIPs = 0.0.0.0/0\nPersistentKeepalive = {}\n",
+        a.mtu_line(via), obf_lines(a), a.server_public, a.keepalive(), at = host_port(host, port)
     )
 }
 
@@ -483,6 +483,7 @@ fn adopt_awg(conf: &str, sec: &mut Secrets) -> Option<Awg> {
             ("i", "privatekey") => sec.awg_server_private = v.into(),
             ("i", "listenport") => port = v.parse().unwrap_or(0),
             ("i", "jc" | "jmin" | "jmax" | "s1" | "s2" | "s3" | "s4" | "h1" | "h2" | "h3" | "h4" | "i1" | "i2" | "i3" | "i4" | "i5") => obf.push((k.to_string(), v.to_string())),
+            ("i", x) if proto::AWG3_KEYS.iter().any(|(n, _)| n.eq_ignore_ascii_case(x)) => obf.push((k.to_string(), v.to_string())),
             // Первый пир — ПК владельца, остальные — гости.
             ("p", "presharedkey") if peers == 1 => sec.awg_psk = v.into(),
             _ => {}
@@ -1784,10 +1785,10 @@ async fn harden(id: &str, h: Harden, log: &Log) -> Result<ServersState, String> 
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn server_install(app: AppHandle, id: String, vless: bool, hy2: bool, awg: bool, xhttp: Option<bool>, mtproxy: Option<bool>, harden: bool, cover: Option<String>) -> Result<OpResult, String> {
+pub async fn server_install(app: AppHandle, id: String, vless: bool, hy2: bool, awg: bool, xhttp: Option<bool>, mtproxy: Option<bool>, harden: bool, cover: Option<String>, awg3: Option<bool>) -> Result<OpResult, String> {
     let _g = BUSY.try_lock().map_err(|_| "Уже идёт операция с сервером")?;
     let log = logger(&app);
-    let r = install(&id, Want { vless, hy2, awg, xhttp: xhttp.unwrap_or(false), mtproxy: mtproxy.unwrap_or(false), harden, runtime: None, cover }, &log).await;
+    let r = install(&id, Want { vless, hy2, awg, xhttp: xhttp.unwrap_or(false), mtproxy: mtproxy.unwrap_or(false), harden, runtime: None, cover, awg3: awg3.unwrap_or(false) }, &log).await;
     if let Err(e) = &r {
         log("fail", e.clone());
     }
@@ -1860,11 +1861,18 @@ struct Want {
     runtime: Option<String>,
     /// Сменить сайт-прикрытие VLESS и XHTTP: "auto" или адрес; нет — оставить.
     cover: Option<String>,
+    /// Прежнюю маскировку AmneziaWG заменить на 3.1 (телефонам — новый доступ).
+    awg3: bool,
 }
 
 async fn install(id: &str, want: Want, log: &Log) -> Result<OpResult, String> {
     let (st, s, sec) = setup(id, want, log).await?;
-    let (pid, probe, note) = own_profile(&s, &sec, log).await?;
+    let (pid, mut probe, note) = own_profile(&s, &sec, log).await?;
+    // Ключи, прикрытие или маскировка могли смениться — каскады к этому
+    // серверу на этом ПК собираем заново, иначе они остались бы со старыми.
+    if st.servers.iter().any(|e| e.pipes.iter().any(|p| p.to == s.id)) {
+        probe.extend(rebuild_route(&st, &s, Some(log)).await?.1);
+    }
     Ok(OpResult { state: state(&st), probe, profile: pid, note })
 }
 
@@ -2008,7 +2016,14 @@ async fn setup(id: &str, want: Want, log: &Log) -> Result<(Store, Server, Secret
             if sec.awg_psk.is_empty() {
                 sec.awg_psk = B64.encode(rnd(32));
             }
-            let obf = s.awg.as_ref().map(|a| a.obf.clone()).filter(|o| !o.is_empty()).unwrap_or_else(awg_obf);
+            let renew = want.awg3 && s.awg.as_ref().is_some_and(|a| !a.v3());
+            let obf = s.awg.as_ref().map(|a| a.obf.clone()).filter(|o| !o.is_empty() && !renew).unwrap_or_else(awg_obf);
+            if renew {
+                log("step", "AmneziaWG: маскировка 3.1 вместо прежней".into());
+                if s.guests.iter().any(|g| g.awg_ip > 0) {
+                    log("warn", "Телефоны и друзья со старым доступом AmneziaWG отключатся: «Поделиться» → отдайте им новый QR. Приложению нужна версия с поддержкой 3.1".into());
+                }
+            }
             let a = Awg { port, server_public: wg_public(&sec.awg_server_private)?, obf };
             deploy_awg(&c, &s, &a, &sec, log).await?;
             s.awg = Some(a);
@@ -2159,7 +2174,7 @@ async fn cascade(entry_id: &str, exit_id: &str, via: Option<&str>, log: &Log) ->
     if let Some(x) = load().servers.iter().find(|s| s.id == exit_id && s.vless.is_none() && s.hy2.is_none() && s.awg.is_none()) {
         let awg = x.facts.as_ref().is_some_and(|f| f.arch == "x86_64" && (f.docker || f.apt));
         log("step", format!("На «{}» нет VPN — ставлю VLESS+Reality, Hysteria2{}", x.name, if awg { " и AmneziaWG" } else { "" }));
-        let want = Want { vless: true, hy2: true, awg, xhttp: false, mtproxy: false, harden: true, runtime: None, cover: None };
+        let want = Want { vless: true, hy2: true, awg, xhttp: false, mtproxy: false, harden: true, runtime: None, cover: None, awg3: false };
         setup(exit_id, want, log).await?;
     }
     let mut st = load();
@@ -2560,7 +2575,7 @@ pub fn cli(args: &[String]) {
                 ))
             }
             "harden" => harden(&find(&arg(1))?, Harden { bbr: !flag("--no-bbr"), autoupd: !flag("--no-autoupd"), f2b: !flag("--no-f2b"), tcpfix: !flag("--no-tcpfix") }, &log).await.map(|_| "готово".into()),
-            "install" => install(&find(&arg(1))?, Want { vless: !flag("--no-vless"), hy2: !flag("--no-hy2"), awg: !flag("--no-awg"), xhttp: flag("--xhttp"), mtproxy: flag("--mtproxy"), harden: !flag("--no-harden"), runtime: opt("--runtime"), cover: opt("--cover") }, &log).await.map(|r| format!("профиль {:?} {}", r.profile, r.note.unwrap_or_default())),
+            "install" => install(&find(&arg(1))?, Want { vless: !flag("--no-vless"), hy2: !flag("--no-hy2"), awg: !flag("--no-awg"), xhttp: flag("--xhttp"), mtproxy: flag("--mtproxy"), harden: !flag("--no-harden"), runtime: opt("--runtime"), cover: opt("--cover"), awg3: flag("--awg3") }, &log).await.map(|r| format!("профиль {:?} {}", r.profile, r.note.unwrap_or_default())),
             "cascade" => cascade(&find(&arg(1))?, &find(&arg(2))?, opt("--via").map(|v| find(&v)).transpose()?.as_deref(), &log).await.map(|r| format!("профиль {:?} {}", r.profile, r.note.unwrap_or_default())),
             "uncascade" => cascade_remove(find(&arg(1))?, find(&arg(2))?, &log).await.map(|_| "путь убран".into()),
             "uninstall" => {
@@ -2624,10 +2639,10 @@ mod tests {
         sec.awg_client_private = wg_keypair().0;
         sec.awg_psk = B64.encode(rnd(32));
         let obf = awg_obf();
-        let get = |k: &str| obf.iter().find(|(a, _)| a == k).unwrap().1.parse::<u32>().unwrap();
-        assert!(get("Jmin") < get("Jmax") && get("S1") + 56 != get("S2") && get("H1") > 4);
-        let sizes = [148 + get("S1"), 92 + get("S2"), 64 + get("S3"), 32 + get("S4")];
-        assert!((0..4).all(|i| (i + 1..4).all(|j| sizes[i] != sizes[j])));
+        let get = |k: &str| obf.iter().find(|(a, _)| a == k).unwrap().1.clone();
+        // Защита заголовков 3.x: ключ — 32 байта, S1–S4 не меньше 12.
+        assert_eq!(B64.decode(get("HeaderProtectionKey")).unwrap().len(), 32);
+        assert!(["S1", "S2", "S3", "S4"].iter().all(|k| get(k).parse::<u32>().unwrap() >= 12));
         let i1 = &obf.iter().find(|(a, _)| a == "I1").unwrap().1;
         assert!(i1.starts_with("<r 2><b 0x0100000100") && i1.ends_with("0000010001>"));
         let a = Awg { port: 34567, server_public: wg_public(&sec.awg_server_private).unwrap(), obf: obf.clone() };
@@ -2656,11 +2671,30 @@ mod tests {
         let direct = endpoints(&s, &sec, &s.host, Ports { awg: Some(34567), ..Default::default() }, "FI", None);
         assert_ne!(direct[0].secrets["private-key"], e.secrets["private-key"]);
         assert_eq!((direct[0].params["ip"].as_str(), e.params["ip"].as_str()), (Some(format!("{AWG_NET}.2").as_str()), Some(format!("{AWG_NET}.3").as_str())));
-        // Через вход — пакеты поменьше (иначе дробятся на пути вход → выход).
-        assert_eq!((direct[0].params.get("mtu"), e.params["mtu"].as_u64()), (None, Some(u64::from(AWG_MTU_VIA))));
         assert_eq!(e.params["public-key"], json!(a.server_public));
-        assert_eq!(e.params["amnezia-wg-option"]["jc"], json!(get("Jc")));
+        let o = &e.params["amnezia-wg-option"];
+        assert_eq!((o["version"].as_u64(), o["header-protection-key"].as_str(), o["random-trailers"].as_bool()), (Some(3), Some(get("HeaderProtectionKey").as_str()), Some(true)));
         assert_eq!(e.label, "SG → FI · AmneziaWG");
+        // Сервер с прежней маскировкой: свой язык, полный размер пакета напрямую
+        // и поменьше — через вход (иначе дробятся на пути вход → выход).
+        let old = Awg { obf: vec![("Jc".into(), "5".into()), ("H1".into(), "77".into())], ..a };
+        let mtu = |via| proto::parse_awg_conf(&awg_client_conf(&old, "k", "p", 2, "203.0.113.9", 1, via)).unwrap().params.get("mtu").and_then(Value::as_u64);
+        assert!(!old.v3() && (mtu(false), mtu(true)) == (None, Some(u64::from(AWG_MTU_VIA))));
+    }
+
+    /// `WPX_AWG_OUT=<папка> cargo test dump_awg -- --ignored` — пара конфигов
+    /// AmneziaWG (сервер и клиент) для проверки на образе, который ставит wpx.
+    #[test]
+    #[ignore]
+    fn dump_awg() {
+        let dir = std::path::PathBuf::from(std::env::var("WPX_AWG_OUT").unwrap());
+        let host = std::env::var("WPX_AWG_HOST").unwrap_or("203.0.113.9".into());
+        let (s, mut sec) = srv();
+        (sec.awg_server_private, sec.awg_client_private, sec.awg_psk) = (wg_keypair().0, wg_keypair().0, B64.encode(rnd(32)));
+        let a = Awg { port: 34567, server_public: wg_public(&sec.awg_server_private).unwrap(), obf: awg_obf() };
+        std::fs::write(dir.join("wg0.conf"), awg_server_conf(&s, &a, &sec).unwrap()).unwrap();
+        std::fs::write(dir.join("client.conf"), awg_client_conf(&a, &sec.awg_client_private, &sec.awg_psk, 2, &host, a.port, false)).unwrap();
+        std::fs::write(dir.join("image"), AWG_IMAGE).unwrap();
     }
 
     #[test]

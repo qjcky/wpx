@@ -172,7 +172,8 @@ export interface ProfileView {
   tls_sni: string;
   tls_insecure: boolean;
   active: boolean;
-  endpoints: { kind: ProtoKind; label: string; summary: string }[];
+  /** `over_udp` — точка сама ходит к серверу по UDP. */
+  endpoints: { kind: ProtoKind; label: string; summary: string; over_udp?: boolean }[];
   mode: string;
   /** Каскад: вход и выход — ссылки на другие профили. */
   cascade: { entry: string; exit: string; entry_name: string; exit_name: string } | null;
@@ -319,7 +320,7 @@ export interface ChainProbe {
   exit: ProbeResult[];
 }
 
-export type ProtoKind = "http" | "socks5" | "vless" | "hysteria2" | "trojan" | "shadowsocks" | "awg";
+export type ProtoKind = "http" | "socks5" | "vless" | "hysteria2" | "trojan" | "shadowsocks" | "awg" | "anytls" | "trusttunnel" | "masque";
 
 export interface ParsedItem {
   ok: boolean;

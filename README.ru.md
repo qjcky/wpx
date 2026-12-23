@@ -8,8 +8,8 @@ TUN), держит kill switch и меняет систему только тр�
 напрямую или в блок. Ещё wpx разворачивает и обслуживает VPN на ваших собственных VPS по SSH — без панели и без агента
 на сервере.
 
-Протоколы: **VLESS + Reality**, **XHTTP + Reality**, **Hysteria2**, **AmneziaWG** (WireGuard с обфускацией), Trojan,
-Shadowsocks, MTProxy, HTTP(S)- и SOCKS5-прокси; каскады (multi-hop) и маршруты с автоматическим переключением.
+Протоколы: **VLESS + Reality**, **XHTTP + Reality**, **Hysteria2**, **AmneziaWG 3.1** (WireGuard с обфускацией),
+AnyTLS, TrustTunnel, MASQUE (Cloudflare WARP), Trojan, Shadowsocks, MTProxy, HTTP(S)- и SOCKS5-прокси; каскады (multi-hop) и маршруты с автоматическим переключением.
 
 Windows 10/11 и Linux (x86-64). Интерфейс на русском и английском. Бесплатно и с открытым кодом (GPL-3.0).
 
@@ -49,8 +49,8 @@ Windows 10/11 и Linux (x86-64). Интерфейс на русском и ан�
 - Сторож, запуск до входа в систему, IPv6 через туннель или закрыт, правила для UDP/QUIC.
 
 **Профили**
-- Ссылки: VLESS + Reality, XHTTP + Reality, Hysteria2 (со сменой портов), Trojan, Shadowsocks, конфиги AmneziaWG,
-  `vpn://` из AmneziaVPN, HTTP(S)- и SOCKS5-прокси.
+- Ссылки: VLESS + Reality, XHTTP + Reality, Hysteria2 (со сменой портов), Trojan, AnyTLS, Shadowsocks, конфиги AmneziaWG,
+  `vpn://` из AmneziaVPN, `tt://` из TrustTunnel, Cloudflare WARP (`config.json` от usque), HTTP(S)- и SOCKS5-прокси.
 - Каскады (вход → выход), маршруты из нескольких звеньев, резервный профиль, постоянный IP выхода.
 - Проверка каждой точки в песочнице до любых изменений на ПК; пробный запуск профиля, не трогая систему.
 

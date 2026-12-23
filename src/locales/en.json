@@ -1300,7 +1300,6 @@
   "этот профиль — прокси без UDP: для онлайн-игры выберите VPN": "this profile is a proxy without UDP: pick a VPN for online games",
   "в этом профиле нет точек AmneziaWG или Hysteria2 — игра пойдёт обычными (TCP)": "this profile has no AmneziaWG or Hysteria2 points — the game will use the regular (TCP) ones",
   "Пинг до серверов профилей с этого ПК; точный замер до сервера игры — в «Сейчас», когда игра подключится": "Ping to the profiles’ servers from this PC; the exact measurement to the game server is in “Now” once the game connects",
-  "только VLESS (TCP) — при потерях пакетов игра подлагивает": "VLESS (TCP) only — the game stutters when packets are lost",
   "Напрямую, без VPN": "Direct, no VPN",
   "напрямую, без VPN": "direct, no VPN",
   "если игру не блокируют и напрямую пинг ниже; kill switch на роутере прямой путь не пустит": "if the game isn’t blocked and the direct ping is lower; a kill switch on the router blocks the direct path",
@@ -1327,7 +1326,6 @@
   "Минусы": "Cons",
   "Как выбрать": "How to choose",
   "игры и звонки: самая низкая задержка": "games and calls: the lowest latency",
-  "WireGuard с маскировкой: к рукопожатию добавляются пакеты-пустышки, служебные заголовки и размеры меняются — узнаваемого рисунка WireGuard не видно.": "WireGuard with camouflage: dummy packets are added to the handshake, service headers and sizes change — the recognizable WireGuard pattern disappears.",
   "минимальная задержка и накладные расходы": "minimal latency and overhead",
   "стабилен, быстро переподключается при смене сети": "stable, reconnects quickly when the network changes",
   "на телефоне — приложение AmneziaWG и один QR-код": "on a phone — the AmneziaWG app and one QR code",
@@ -1368,7 +1366,7 @@
   "похож на обычный сайт": "looks like a regular site",
   "понимают почти все приложения": "almost every app supports it",
   "нужен домен": "needs a domain",
-  "в wpx — только по ссылке, сервер wpx его не ставит": "in wpx — by link only; wpx doesn’t install it on servers",
+  "в wpx — только по ссылке, сервер wpx его не ставит": "in wpx — by link only, wpx doesn’t install a server for it",
   "если такой доступ дал провайдер VPN": "if your VPN provider gave you this kind of access",
   "TCP и UDP": "TCP and UDP",
   "старый простой шифрованный прокси": "an old, simple encrypted proxy",
@@ -1664,7 +1662,44 @@
   "заплатка от CVE-2026-98432": "a patch for CVE-2026-98432",
   "дыра ядра CVE-2026-98432 прикрыта; насовсем её закроет обновление ядра и перезагрузка": "the kernel hole CVE-2026-98432 is covered; a kernel update and a reboot close it for good",
   "дыру ядра CVE-2026-98432 прикрыть не вышло (нет nftables) — обновите ядро и перезагрузите сервер": "couldn’t cover the kernel hole CVE-2026-98432 (no nftables) — update the kernel and reboot the server",
-  "— взлом сервера снаружи через TCP: wpx отбросит опасные пакеты и выключит MPTCP. Потом обновите ядро и перезагрузите сервер": "— a remote break-in over TCP: wpx drops the dangerous packets and turns MPTCP off. Then update the kernel and reboot the server"
+  "— взлом сервера снаружи через TCP: wpx отбросит опасные пакеты и выключит MPTCP. Потом обновите ядро и перезагрузите сервер": "— a remote break-in over TCP: wpx drops the dangerous packets and turns MPTCP off. Then update the kernel and reboot the server",
+  "WireGuard с маскировкой (wpx ставит поколение 3.1): к рукопожатию добавляются пакеты-пустышки, служебные заголовки и размеры меняются — узнаваемого рисунка WireGuard не видно.": "WireGuard with camouflage: dummy packets are added to the handshake, service headers and sizes change — the recognizable WireGuard pattern disappears.",
+  "vless://, hysteria2://, trojan://, anytls://, tt://, ss://, ссылка vpn:// из AmneziaVPN, конфиг AmneziaWG (.conf) или Cloudflare WARP (config.json от usque)": "vless://, hysteria2://, trojan://, anytls://, tt://, ss://, a vpn:// link from AmneziaVPN, an AmneziaWG config (.conf) or Cloudflare WARP (config.json from usque)",
+  "Ссылки по одной на строку или файл целиком: конфиг AmneziaWG, config.json от usque": "Links, one per line, or a whole file: an AmneziaWG config, config.json from usque",
+  "TCP или UDP · HTTPS": "TCP or UDP · HTTPS",
+  "UDP или TCP · HTTPS": "UDP or TCP · HTTPS",
+  "обычный HTTPS к сайту со своим доменом": "plain HTTPS to a site with its own domain",
+  "Протокол AdGuard: все соединения идут одним потоком HTTP/2 или HTTP/3 — как у браузера с открытым сайтом. Серверу нужен свой домен и сертификат.": "A protocol by AdGuard: all connections share one HTTP/2 or HTTP/3 stream, like a browser with a site open. The server needs its own domain and certificate.",
+  "одно соединение вместо десятков — меньше поводов его «заморозить»": "one connection instead of dozens — fewer reasons to “freeze” it",
+  "умеет и TCP, и UDP; по HTTP/3 подходит для игр": "carries both TCP and UDP; over HTTP/3 it suits games",
+  "свои приложения есть для всех систем": "has its own apps for every system",
+  "имя домена видно провайдеру: заблокируют его — не пройдёт": "the provider sees the domain name: once it’s blocked, nothing gets through",
+  "чужим большим сайтом, как Reality, не притворяется — сервер можно узнать проверкой": "doesn’t pose as someone else’s big site the way Reality does — a probe can recognise the server",
+  "Когда брать: если такой доступ дал провайдер VPN или AdGuard.": "When to use: if your VPN provider or AdGuard gave you such access.",
+  "HTTPS без рисунка «TLS внутри TLS»": "HTTPS without the “TLS inside TLS” pattern",
+  "TLS, где первые пакеты дополняются до случайных размеров, — не видно, что внутри ещё одно защищённое соединение.": "TLS whose first packets are padded to random sizes, so it doesn’t show that there is another secure connection inside.",
+  "труднее узнать по размерам пакетов, чем Trojan": "harder to recognise by packet sizes than Trojan",
+  "простой и быстрый": "simple and fast",
+  "нужен свой домен; с Reality не сочетается — поэтому на своём сервере VLESS + Reality надёжнее": "needs a domain; doesn’t combine with Reality — so on your own server VLESS + Reality is safer",
+  "запасной путь, если ваш сервер заблокирован": "a spare path when your server is blocked",
+  "Обычный HTTPS к Cloudflare — той же сети, где половина интернета. Доступ выдаёт бесплатная программа usque: команда register создаёт config.json, его и вставляют в wpx.": "Plain HTTPS to Cloudflare, the network half the internet sits on. Access comes from the free usque program: its register command creates config.json, and that is what you paste into wpx.",
+  "не зависит от вашего сервера и его адреса": "doesn’t depend on your server or its address",
+  "бесплатно, передаёт UDP": "free, carries UDP",
+  "два пути сразу: HTTP/3 и HTTP/2": "two paths at once: HTTP/3 and HTTP/2",
+  "сайты видят адрес Cloudflare в вашей стране: ИИ-сервисы и другое, что закрыто для неё, не откроется": "sites see a Cloudflare address in your country: AI services and anything else closed to it won’t open",
+  "учётная запись — у Cloudflare, на её условиях": "the account is with Cloudflare, on its terms",
+  "Когда брать: как резервный профиль: открыть заблокированные сайты, пока чините свой сервер.": "When to use: as a reserve profile, to open blocked sites while you fix your own server.",
+  "Файл не распознан: из JSON wpx понимает только config.json программы usque (Cloudflare WARP)": "File not recognised: the only JSON wpx understands is config.json from usque (Cloudflare WARP)",
+  "файл usque без ключей — сначала выполните в ней register": "the usque file has no keys — run register in it first",
+  "ссылка tt:// повреждена — скопируйте её целиком": "the tt:// link is damaged — copy all of it",
+  "в ссылке tt:// только адрес подписки — попросите ссылку с адресом сервера и паролем": "the tt:// link holds only a subscription address — ask for one with the server address and password",
+  "в ссылке tt:// нет адреса сервера": "the tt:// link has no server address",
+  "в ссылке anytls нет пароля": "the anytls link has no password",
+  "Маскировка AmneziaWG 3.1": "AmneziaWG 3.1 disguise",
+  "AmneziaWG: маскировка 3.1 вместо прежней": "AmneziaWG: the 3.1 disguise instead of the old one",
+  "Телефоны и друзья со старым доступом AmneziaWG отключатся: «Поделиться» → отдайте им новый QR. Приложению нужна версия с поддержкой 3.1": "Phones and friends with the old AmneziaWG access will drop off: “Share” → give them the new QR. Their app must support 3.1",
+  "AmneziaWG 3.1 или AmneziaVPN 5 и новее (iPhone, Android, Windows, macOS)": "AmneziaWG 3.1 or AmneziaVPN 5 and newer (iPhone, Android, Windows, macOS)",
+  "— новая: её рисунок не узнать ни по заголовкам, ни по размерам пакетов. Профиль на этом ПК обновится сам, на других ПК обновите wpx, потом профиль": "— new: neither headers nor packet sizes give it away. The profile on this PC updates by itself; on other PCs update wpx, then the profile"
  },
  "patterns": [
   [
@@ -4178,6 +4213,14 @@
   [
    "нет программы nft — поставьте nftables: {}",
    "the nft program is missing — install nftables: {}"
+  ],
+  [
+   "— новая: её рисунок не узнать ни по заголовкам, ни по размерам пакетов. Доступы AmneziaWG ({}) перестанут работать — раздайте их заново через «Поделиться»; приложениям нужна версия с 3.1",
+   "— new: neither headers nor packet sizes give it away. AmneziaWG accesses ({}) will stop working — hand them out again with “Share”; the apps must support 3.1"
+  ],
+  [
+   "только {} (TCP) — при потерях пакетов игра подлагивает",
+   "{} (TCP) only — the game stutters when packets are lost"
   ]
  ]
 }
