@@ -1094,8 +1094,7 @@ fn key_of(s: &Server) -> Result<Arc<russh::keys::PrivateKey>, String> {
 }
 
 async fn bind_ip() -> Option<std::net::IpAddr> {
-    let iface = netcfg::load().interface;
-    tokio::task::spawn_blocking(move || ssh::phys_ip(&iface)).await.ok().flatten()
+    tokio::task::spawn_blocking(|| ssh::phys_ip(&netcfg::out_iface())).await.ok().flatten()
 }
 
 /// SSH к серверу. Напрямую перестал открываться (адрес начали резать уже
@@ -1298,7 +1297,7 @@ fn endpoints(s: &Server, sec: &Secrets, host: &str, ports: Ports, label: &str, v
 /// Проверить точки с ПК мимо туннеля и расставить по рангу.
 async fn rank_endpoints(eps: Vec<Endpoint>, log: &Log) -> (Vec<Endpoint>, Vec<ProbeResult>) {
     log("step", "Проверка с этого ПК через провайдера (песочница, мимо туннеля)".into());
-    let opt = sandbox::Options { interface: Some(netcfg::load().interface), rounds: 3, timeout_ms: 8000, bulk: true, ..Default::default() };
+    let opt = sandbox::Options { interface: Some(netcfg::out_iface()), rounds: 3, timeout_ms: 8000, bulk: true, ..Default::default() };
     match sandbox::probe(eps.clone(), opt).await {
         Ok(r) => {
             for x in &r {

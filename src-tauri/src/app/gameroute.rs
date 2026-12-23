@@ -185,8 +185,7 @@ fn sum(legs: &[Leg]) -> Option<u32> {
 #[tauri::command]
 pub async fn game_measure(ip: String, port: u16, network: String) -> Result<Vec<RouteRtt>, String> {
     let ip: IpAddr = ip.parse().map_err(|_| "неверный адрес сервера игры")?;
-    let iface = netcfg::load().interface;
-    let bind = tokio::task::spawn_blocking(move || crate::platform::iface_ipv4(&iface)).await.ok().flatten().ok_or("не нашёл адрес физического адаптера — проверьте «Движок» → «Сеть движка»")?;
+    let bind = tokio::task::spawn_blocking(|| crate::platform::iface_ipv4(&netcfg::out_iface())).await.ok().flatten().ok_or("не нашёл адрес физического адаптера — проверьте «Движок» → «Сеть движка»")?;
     let tcp_port = if network == "tcp" { port } else { 0 };
     let (direct, surveys) = tokio::join!(local_rtt(ip, tcp_port, bind), crate::servers::rtt::survey(ip, tcp_port));
     // С ПК до каждого сервера — параллельно.

@@ -95,12 +95,17 @@ export interface Snapshot {
 /** Готовый набор: id, название, домены с поддоменами, списки (id из `lists`). */
 export type Preset = [string, string, string[]?, string[]?];
 
+/** ИИ-инструмент в терминале: имена процессов (без .exe) и адреса сервиса. */
+export interface Tool { id: string; title: string; found: boolean; names: string[]; domains: string[] }
+
 /** Состав списка: адреса или подсети; откуда взят. */
 export interface ListItems { items: string[]; source: "builtin" | "engine" | "cache" | "fresh"; url: string }
 
 export interface Conn {
   id: string;
   process: string;
+  /** Полный путь программы, если движок его знает. */
+  path?: string;
   host: string;
   ip: string;
   port: number;
@@ -402,13 +407,14 @@ export interface ProfileTest {
 }
 
 export interface RouteRule {
-  kind: "app" | "site" | "preset" | "list";
+  kind: "app" | "site" | "tool" | "preset" | "list";
   value: string;
   /** "main" | "profile:<id>" | "direct" | "block" */
   target: string;
   /** Для приложения: и всё, что оно запускает — помощники и их сайты (wpx находит сам). */
   follow?: boolean;
-  /** Найденное: "app:codex.exe", "site:oaistatic.com". */
+  /** Найденное: "app:codex.exe", "site:oaistatic.com"; "maybe:app:…" — чужая
+   *  программа, на выбор; "keep:app:…" — велели вести; "skip:…" — убрано. */
   learned?: string[];
 }
 
@@ -459,6 +465,10 @@ export interface EngineInfo {
   lists: [string, string][];
   /** id, название, домены набора. */
   presets: Preset[];
+  /** ИИ-инструменты в терминале (Claude Code, Codex…). */
+  tools: Tool[];
+  /** "windows" | "linux" */
+  os: string;
   /** Адреса выхода для «постоянного IP» в правилах. */
   exits: { ip: string; name: string; ways: string[] }[];
   /** Установленный mihomo старее того, что в поставке этой версии wpx. */

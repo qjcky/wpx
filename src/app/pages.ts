@@ -21,7 +21,7 @@ const hhmm = (t: number) => { const d = new Date(t); return `${two(d.getHours())
 const STEPS_INSTALL = [
   "Проверка сервера напрямую и сборка конфига (mihomo -t)",
   "Подтверждение прав администратора",
-  "Установка движка: mihomo, задача wpx-engine, правила kill switch",
+  "Установка движка: mihomo, служба wpx-engine, правила защиты",
   "Запуск туннеля — интернет может пропасть на 2–5 с",
   "Проверка туннеля, при неудаче — установка отменится сама",
 ];
@@ -821,8 +821,10 @@ async function loadEngine() {
   try { info = await api.engineInfo(); } catch { info = null; }
   if (!info) return;
   const sel = $<HTMLSelectElement>("netIface");
-  const list = [...new Set([info.net.interface, ...info.interfaces].filter(Boolean))];
-  sel.innerHTML = list.map((n) => `<option ${n === info!.net.interface ? "selected" : ""}>${esc(n)}</option>`).join("");
+  const { net, interfaces } = info;
+  const list = [...new Set([net.interface, ...interfaces].filter(Boolean))];
+  sel.innerHTML = `<option value="">автоматически — через который ПК сейчас в сети</option>` + list.map((n) =>
+    `<option value="${esc(n)}" ${n === net.interface ? "selected" : ""}>${esc(n)}${interfaces.includes(n) ? "" : " — сейчас не подключён"}</option>`).join("");
   $<HTMLSelectElement>("netUdpMode").value = info.net.udp || "auto";
   try {
     const ps = await api.profiles();
@@ -936,11 +938,11 @@ function renderEngine() {
   ["engStart", "engRestart", "engDeep"].forEach((id) => { $<HTMLButtonElement>(id).disabled = busy || !wpx; });
   $<HTMLButtonElement>("engStart").disabled = busy || !wpx || snap.engine.running;
   $<HTMLButtonElement>("engStop").disabled = busy || !snap.engine.running;
-  $("engTaskHint").textContent = `${wpx ? "задача wpx-engine" : "движок не установлен"} · ${snap.engine.running ? `mihomo работает (PID ${snap.engine.pid})` : "mihomo остановлен"}`;
+  $("engTaskHint").textContent = `${wpx ? (info?.os === "linux" ? "служба wpx-engine" : "задача wpx-engine") : "движок не установлен"} · ${snap.engine.running ? `mihomo работает (PID ${snap.engine.pid})` : "mihomo остановлен"}`;
   const boot = $<HTMLInputElement>("engBoot");
   boot.disabled = !wpx || busy;
   boot.checked = wpx ? snap.boot !== false : true;
-  $("engBootHint").textContent = wpx ? "ещё до входа в Windows" : "станет доступно после установки движка";
+  $("engBootHint").textContent = wpx ? "ещё до входа в систему" : "станет доступно после установки движка";
   const heal = $<HTMLInputElement>("engHeal");
   heal.disabled = !wpx || busy;
   heal.checked = wpx && snap.heal;

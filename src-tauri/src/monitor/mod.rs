@@ -1008,8 +1008,7 @@ async fn phys_ip() -> Option<std::net::IpAddr> {
             return ip;
         }
     }
-    let iface = crate::engine::netcfg::load().interface;
-    let ip = tokio::task::spawn_blocking(move || crate::servers::ssh::phys_ip(&iface)).await.ok().flatten();
+    let ip = tokio::task::spawn_blocking(|| crate::servers::ssh::phys_ip(&crate::engine::netcfg::out_iface())).await.ok().flatten();
     *PHYS_IP.lock().unwrap() = Some((Instant::now(), ip));
     ip
 }
@@ -1352,7 +1351,7 @@ async fn guard_task(shared: Shared) {
         let ip = probes::external_ip().await;
         let loc = config::active();
         let facts = shared.with(|i| i.facts.clone());
-        let alias = facts.as_ref().map(|f| f.interface.clone()).filter(|a| !a.is_empty()).unwrap_or_else(|| crate::engine::netcfg::load().interface);
+        let alias = facts.as_ref().map(|f| f.interface.clone()).filter(|a| !a.is_empty()).unwrap_or_else(crate::engine::netcfg::out_iface);
         let ip_pair = ip.as_ref().ok().map(|v| (v.as_str(), ip_matches(facts.as_ref(), v)));
         let items = guard::check(facts.as_ref(), &alias, loc.fw_group, ip_pair).await;
         shared.with(|i| {
@@ -1469,7 +1468,7 @@ pub async fn probe_report() -> serde_json::Value {
             legs.insert(format!("{}:{}", t.name, t.port), serde_json::to_value(r).unwrap_or_default());
         }
     }
-    let alias = facts.as_ref().map(|f| f.interface.clone()).filter(|a| !a.is_empty()).unwrap_or_else(|| crate::engine::netcfg::load().interface);
+    let alias = facts.as_ref().map(|f| f.interface.clone()).filter(|a| !a.is_empty()).unwrap_or_else(crate::engine::netcfg::out_iface);
     let ip_pair = ip.as_ref().ok().map(|v| (v.as_str(), ip_matches(facts.as_ref(), v)));
     let guard = guard::check(facts.as_ref(), &alias, loc.fw_group, ip_pair).await;
     let dev = facts.as_ref().map(|f| f.tun_device.clone()).unwrap_or_default();

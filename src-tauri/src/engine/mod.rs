@@ -8,4 +8,5 @@ pub mod logtail;
 pub mod netcfg;
 pub mod ops;
 pub mod sandbox;
+pub mod tools;
 pub mod trial;

@@ -128,7 +128,8 @@ export interface Api {
   /** Перетаскивание выреза: по отпусканию — к ближайшему краю или углу. */
   widgetDrag(): Promise<void>;
   /** Убрать найденное у правила «и всё, что она запускает». */
-  followForget(app: string, item: string): Promise<void>;
+  /** Найденное у правила: `keep` — вести тем же путём, иначе — убрать насовсем. */
+  followSet(kind: string, value: string, item: string, keep: boolean): Promise<void>;
   /** Разобрать перетащенное на вырез. */
   dropInspect(path: string): Promise<import("./types").Dropped>;
 }
@@ -237,6 +238,6 @@ export async function tauriApi(): Promise<Api> {
     widgetSetAnchor: (anchor) => invoke<void>("widget_set_anchor", { anchor }),
     widgetDrag: () => invoke<void>("widget_drag"),
     dropInspect: (path) => invoke("drop_inspect", { path }),
-    followForget: (app, item) => invoke<void>("follow_forget", { app, item }),
+    followSet: (kind, value, item, keep) => invoke<void>("follow_set", { kind, value, item, keep }),
   };
 }

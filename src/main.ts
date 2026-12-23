@@ -85,7 +85,9 @@ function renderStatus(s: Snapshot) {
   b.dataset.health = s.paused ? "engine_off" : s.health;
   if (s.on_reserve && s.reserve) b.dataset.reserve = "1"; else delete b.dataset.reserve;
   const reserve = !!(s.on_reserve && s.reserve);
-  $("stateLabel").textContent = s.paused ? "VPN на паузе" : reserve ? "Работаем через резерв" : STATE_TEXT[s.health];
+  // Первый запуск: движка ещё нет — не «сломалось», а «не настроено».
+  const fresh = s.engine_kind !== "wpx" && !s.legs_trial;
+  $("stateLabel").textContent = fresh ? "VPN ещё не настроен" : s.paused ? "VPN на паузе" : reserve ? "Работаем через резерв" : STATE_TEXT[s.health];
   $("stIco").innerHTML = s.health === "online" && !reserve && !s.paused ? ICON.check
     : s.health === "engine_off" || s.paused ? ICON.off : s.health === "starting" ? ICON.wait : ICON.alert;
   $("serverLabel").textContent = s.server ? `${s.server}${s.profile ? ` · ${s.profile}` : ""}` : "сервер не задан";
@@ -96,7 +98,6 @@ function renderStatus(s: Snapshot) {
   const meta: string[] = [];
   if (s.profile) meta.push(`<span>Профиль: <b>${esc(s.profile)}</b></span>`);
   if (s.legs_trial) meta.push(`<span>пробный запуск <b>«${esc(s.legs_trial)}»</b></span>`);
-  if (s.engine_kind !== "wpx") meta.push("<span>движок не установлен</span>");
   $("ovMeta").innerHTML = meta.join("");
 
   // Протокол в работе и что в запасе.
@@ -126,6 +127,7 @@ function renderStatus(s: Snapshot) {
   if (s.paused) sub = s.pause_until
     ? `Интернет идёт напрямую, мимо туннеля. VPN вернётся сам в ${hhmm(s.pause_until)} — или раньше по «Включить VPN»`
     : "Интернет идёт напрямую, мимо туннеля. VPN вернётся по «Включить VPN» или при перезапуске движка";
+  if (fresh) sub = "Добавьте профиль — ссылку на VPN, прокси или свой сервер — и нажмите «Сделать рабочим». Движок wpx поставит сам.";
   $("stateSub").textContent = sub;
   // Всё в порядке — без лишней строки; при проблеме — причина.
   $("stateSub").hidden = s.health === "online" && !reserve && !s.paused;
@@ -137,7 +139,11 @@ function renderStatus(s: Snapshot) {
   pb.classList.toggle("primary", s.paused);
   pb.disabled = s.busy || opRunning();
 
-  $<HTMLButtonElement>("btnRestart").disabled = s.busy || opRunning();
+  // Главная кнопка — то, что нужно сейчас: настроить, запустить или перезапустить.
+  const main = $<HTMLButtonElement>("btnRestart");
+  main.disabled = s.busy || opRunning();
+  main.dataset.act = fresh ? "setup" : s.engine_kind === "wpx" && !s.engine.running ? "start" : "restart";
+  $("btnRestartText").textContent = { setup: "Настроить VPN", start: "Запустить", restart: "Перезапустить" }[main.dataset.act]!;
   $("btnWhere").hidden = !s.server_id;
   $("btnWhere").classList.toggle("primary", !!s.server_id && (s.health === "down" || s.on_reserve));
   // Одна кнопка — совсем перейти на резервный профиль (обычно прокси).
@@ -205,12 +211,14 @@ function renderGuard(s: Snapshot) {
       const mk = g.ok === true ? "✓" : g.ok === false ? "!" : "?";
       return `<li class="${cls}" title="${esc(g.detail)}"><span class="mk">${mk}</span><span class="lbl">${esc(g.label)}</span></li>`;
     }).join("");
-    m.textContent = bad ? `Проблем: ${bad}` : "Активна";
-    m.className = bad ? "bad" : "ok";
+    // Движка ещё нет — защищать нечем, и это не «проблемы».
+    const off = s.engine_kind !== "wpx";
+    m.textContent = off ? "Не включена" : bad ? `Проблем: ${bad}` : "Активна";
+    m.className = off ? "unk" : bad ? "bad" : "ok";
   }
   $("mProtSub").parentElement!.parentElement!.title = s.guard_at ? `проверено ${hhmm(s.guard_at)}` : "";
   $("mProtSub").textContent = s.guard_at ? `проверено ${hhmm(s.guard_at)}${unknown && !bad ? ` · не проверить: ${unknown}` : ""}` : "";
-  $("guardAt").textContent = bad ? `проблем: ${bad}` : s.guard_at ? `проверено ${hhmm(s.guard_at)}` : "";
+  $("guardAt").textContent = bad && s.engine_kind === "wpx" ? `проблем: ${bad}` : s.guard_at ? `проверено ${hhmm(s.guard_at)}` : "";
 }
 
 function renderFlow(s: Snapshot) {
@@ -555,13 +563,12 @@ function wireUi(api: Api) {
   $("btnMin").addEventListener("click", () => api.minimize());
   $("btnClose").addEventListener("click", () => api.hide());
   $("btnLog").addEventListener("click", () => api.openLog());
-  $("btnRestart").addEventListener("click", () => void runEngineOp({
-    title: "Перезапустить движок",
-    intro: "<p>Движок перезапустится с текущим конфигом.</p>",
-    confirm: "Перезапустить",
-    steps: STEPS_RESTART,
-    call: () => api.restart(),
-  }));
+  $("btnRestart").addEventListener("click", () => {
+    const act = $("btnRestart").dataset.act;
+    if (act === "setup") { document.querySelector<HTMLButtonElement>('[data-page="profiles"]')?.click(); return; }
+    // «Запустить» и «Перезапустить» — те же действия, что на вкладке «Движок».
+    $(act === "start" ? "engStart" : "engRestart").click();
+  });
   $("btnWhere").addEventListener("click", () => { if (snap?.server_id) void checkServer(snap.server_id); });
   // Справка по протоколам: ссылка у «Путей» и клик по названию пути.
   $("legsFaq").addEventListener("click", () => showProtocols());

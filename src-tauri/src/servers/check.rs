@@ -177,7 +177,7 @@ pub(super) async fn run(id: &str) -> Result<ServerCheck, String> {
         if eps.is_empty() {
             return Ok(vec![]);
         }
-        let opt = sandbox::Options { interface: Some(netcfg::load().interface), rounds: 2, timeout_ms: 8000, bulk: true, ..Default::default() };
+        let opt = sandbox::Options { interface: Some(netcfg::out_iface()), rounds: 2, timeout_ms: 8000, bulk: true, ..Default::default() };
         sandbox::probe(eps.clone(), opt).await
     };
     let remote = async {

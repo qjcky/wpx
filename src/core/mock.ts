@@ -95,7 +95,13 @@ export function mockApi(): Api {
   let pauseUntil: number | null = null;
   let pinned = true;
   let net: NetSettings = {
-    mode: "strict", rules: [{ kind: "app", value: "ChatGPT.exe", target: "profile:p3", follow: true, learned: ["app:codex.exe", "site:oaistatic.com"] }, { kind: "app", value: "brave.exe", target: "profile:p3" }, { kind: "preset", value: "ai", target: "profile:p3" }], apps: [], tunnel_domains: [], lists: ["ru-inside", "telegram-ip", "meta-ip", "discord-ip", "twitter-ip"],
+    mode: "strict", rules: [
+      { kind: "app", value: "ChatGPT.exe", target: "profile:p3", follow: true, learned: ["app:codex.exe", "app:codex-computer-use.exe", "site:oaistatic.com", "maybe:app:Path of Building.exe", "maybe:app:Skydive.exe"] },
+      { kind: "app", value: "codex.exe", target: "profile:p3", follow: true, learned: [] }, { kind: "app", value: "brave.exe", target: "profile:p3" },
+      { kind: "tool", value: "claude-code", target: "exit:203.0.113.10" }, { kind: "preset", value: "ai", target: "profile:p3" },
+      { kind: "site", value: "poeoverlay.com", target: "main", follow: true, learned: ["site:overwolf.com", "site:scalibur.io"] }, { kind: "site", value: "footter.com", target: "main", follow: true },
+      { kind: "site", value: "claude.ai", target: "direct" }, { kind: "preset", value: "ru", target: "direct" }, { kind: "site", value: "ads.example", target: "block" },
+    ], apps: [], tunnel_domains: [], lists: ["ru-inside", "telegram-ip", "meta-ip", "discord-ip", "twitter-ip"],
     block_telemetry: true, block_domains: [],
     interface: "Ethernet", lan: ["192.168.1.0/24", "192.168.56.0/24", "172.21.192.0/20"],
     direct: ["198.51.100.40/32", "198.51.100.41/32"], block_udp: true, udp: "auto", block_quic: false, ipv6: "tunnel", kill_switch: false, real_ip: true, sets: [], hidden_presets: [], game: { on: false, game: "", name: "", apps: [], dir: "", login: true, launchers: [], domains: [], target: "main", udp_only: true }, tun_device: "wpx", mixed_port: 7890, secret: "", reserve: "singapore",
@@ -460,6 +466,12 @@ export function mockApi(): Api {
       presets: [["ai", "ИИ-сервисы (ChatGPT, Claude, Gemini, Perplexity, Grok, Copilot)"], ["youtube", "YouTube", ["youtube.com", "youtu.be", "googlevideo.com", "ytimg.com"]], ["telegram", "Telegram", ["telegram.org", "t.me"], ["telegram-ip"]], ["meta", "Instagram, WhatsApp, Facebook", ["instagram.com", "cdninstagram.com", "facebook.com", "fbcdn.net"]],
         ["discord", "Discord"], ["twitter", "X (Twitter)"], ["blocked", "Заблокированное и замедленное в РФ (itdoginfo, ~1200 сайтов)", [], ["ru-inside"]],
         ["ru", "Российские сайты (.ru, .рф, .su)", ["ru", "xn--p1ai", "su"], ["ru-outside"]]],
+      tools: [
+        { id: "claude-code", title: "Claude Code", found: true, names: ["claude"], domains: ["anthropic.com", "claude.ai", "claude.com"] },
+        { id: "codex", title: "Codex", found: true, names: ["codex"], domains: ["openai.com", "chatgpt.com", "oaistatic.com"] },
+        { id: "gemini-cli", title: "Gemini CLI", found: false, names: ["gemini"], domains: ["generativelanguage.googleapis.com", "gemini.google.com"] },
+      ],
+      os: "windows",
       wpx_dir: "C:\\ProgramData\\wpx\\engine",
       telemetry_list: ["events.data.microsoft.com", "telemetry.data.nvidia.com"], config_current: false, engine_outdated: false,
     }),
@@ -503,7 +515,10 @@ export function mockApi(): Api {
     widgetSetMonitor: async () => {},
     widgetSetAnchor: async () => {},
     widgetDrag: async () => {},
-    followForget: async (app, item) => { const r = net.rules.find((x) => x.kind === "app" && x.value.toLowerCase() === app.toLowerCase()); if (r) r.learned = (r.learned ?? []).filter((x) => x !== item); },
+    followSet: async (kind, value, item, keep) => {
+      const r = net.rules.find((x) => x.kind === kind && x.value.toLowerCase() === value.toLowerCase());
+      if (r) r.learned = [...(r.learned ?? []).filter((x) => x.replace(/^(maybe|keep):/, "") !== item), `${keep ? "keep" : "skip"}:${item}`];
+    },
     dropInspect: async (path) => {
       await later(null, 250);
       if (/\.url$/i.test(path)) return { name: "youtube.com", site: "youtube.com", from: "url" };

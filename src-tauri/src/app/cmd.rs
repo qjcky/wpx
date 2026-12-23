@@ -124,6 +124,11 @@ pub async fn profile_deactivate(app: AppHandle, shared: tauri::State<'_, Shared>
     Ok(res)
 }
 
+/// Перед тем как трогать движок: сохранённый сетевой адаптер ещё есть?
+async fn settle_interface() -> Result<(), String> {
+    tokio::task::spawn_blocking(netcfg::settle_interface).await.unwrap_or(Ok(()))
+}
+
 /// Сделать профиль рабочим. Сначала проверяем, что основной выход отвечает
 /// напрямую: иначе (новый сервер не разрешён на роутере, неверный пароль)
 /// туннель заведомо не поднимется — и трогать систему незачем.
@@ -133,6 +138,9 @@ pub async fn profile_activate(app: AppHandle, shared: tauri::State<'_, Shared>, 
     let Some(p) = store.profiles.iter().find(|p| p.id == id).cloned() else {
         return Ok(ApplyResult::fail("Профиль не найден"));
     };
+    if let Err(e) = settle_interface().await {
+        return Ok(ApplyResult::fail(e));
+    }
     if !p.endpoints.is_empty() || p.cascade.is_some() || !p.route.is_empty() {
         // Профиль с VPN-протоколами или каскад: проверяем цепочку в песочнице
         // «как без туннеля» (через физический адаптер) — хотя бы одна точка
@@ -414,7 +422,7 @@ pub struct ChainProbe {
 
 fn opts(direct: bool, rounds: u32) -> crate::engine::sandbox::Options {
     crate::engine::sandbox::Options {
-        interface: direct.then(|| netcfg::load().interface),
+        interface: direct.then(netcfg::out_iface),
         rounds,
         timeout_ms: 8000,
         ..Default::default()
@@ -561,6 +569,10 @@ pub struct EngineInfo {
     /// Наборы: id, название, домены (окно расширяет сайт до набора).
     /// (id, название, домены, списки из `lists`).
     pub presets: Vec<(&'static str, &'static str, &'static [&'static str], &'static [&'static str])>,
+    /// ИИ-инструменты в терминале (правило «инструмент → путь»).
+    pub tools: Vec<crate::engine::tools::ToolView>,
+    /// "windows" | "linux" — у программ в Linux нет `.exe`.
+    pub os: &'static str,
     /// Адреса выхода для «постоянного IP» в правилах.
     pub exits: Vec<netcfg::ExitView>,
     /// Конфиг движка уже содержит текущие правила блокировки и
@@ -594,6 +606,8 @@ pub async fn engine_info() -> EngineInfo {
         telemetry_list: netcfg::TELEMETRY.to_vec(),
         lists: netcfg::LISTS.iter().map(|l| (l.0, l.1)).collect(),
         presets: netcfg::PRESETS.to_vec(),
+        tools: crate::engine::tools::list(),
+        os: std::env::consts::OS,
         exits: netcfg::exits().into_iter().map(|(v, _)| v).collect(),
         config_current,
         net,
@@ -687,6 +701,9 @@ pub async fn engine_apply_net(app: AppHandle, shared: tauri::State<'_, Shared>) 
     };
     if config::active().kind != EngineKind::Wpx {
         return Ok(ApplyResult::fail("Сначала перенесите движок в wpx (кнопка выше)"));
+    }
+    if let Err(e) = settle_interface().await {
+        return Ok(ApplyResult::fail(e));
     }
     let net = netcfg::load();
     let res = engine_op(app, shared.inner().clone(), move || ops::activate(&p, &net)).await;

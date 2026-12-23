@@ -127,7 +127,7 @@ pub fn run() {
             gameroute::game_measure,
             games::exe_icon,
             games::drop_inspect,
-            follow::follow_forget,
+            follow::follow_set,
             app::update::update_check,
             app::update::update_install,
             monitor::get_state,

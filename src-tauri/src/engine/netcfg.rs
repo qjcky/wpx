@@ -95,7 +95,8 @@ pub const PRESETS: &[(&str, &str, &[&str], &[&str])] = &[
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct RouteRule {
     /// "app" — приложение (имя exe или путь), "site" — домен с поддоменами,
-    /// "preset" — готовый набор из PRESETS, "list" — список из LISTS.
+    /// "tool" — ИИ-инструмент в терминале (tools.rs), "preset" — готовый
+    /// набор из PRESETS, "list" — список из LISTS.
     pub kind: String,
     pub value: String,
     /// "main" — рабочий профиль, "profile:<id>" — другой профиль,
@@ -105,7 +106,9 @@ pub struct RouteRule {
     /// (follow.rs находит само).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub follow: bool,
-    /// Найденное: "app:codex.exe" — помощник, "site:oaistatic.com" — сайт.
+    /// Найденное: "app:codex.exe" — помощник, "site:oaistatic.com" — сайт;
+    /// "maybe:app:…" — запускала, но программа чужая: показываем, не ведём;
+    /// "keep:app:…" — чужая, но человек велел вести; "skip:…" — убрано.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub learned: Vec<String>,
 }
@@ -118,17 +121,19 @@ pub fn follows(r: &RouteRule) -> bool {
     r.follow && (r.kind == "app" || r.kind == "site") && r.target != "direct" && r.target != "block"
 }
 
-/// Найденное на лету: «app:имя.exe» или «site:домен». Попадает в файл правил
-/// движка построчно — без запятых, путей и управляющих символов.
+/// Найденное на лету: «app:имя.exe» или «site:домен», у программ — ещё и с
+/// пометкой (см. `RouteRule::learned`). Попадает в файл правил движка
+/// построчно — без запятых, путей и управляющих символов.
 pub fn valid_learned(x: &str) -> bool {
-    // «skip:site:…» — убрано вручную, больше не находить.
-    if let Some(inner) = x.strip_prefix("skip:") {
-        return !inner.starts_with("skip:") && valid_learned(inner);
-    }
-    match x.split_once(':') {
+    let plain = |x: &str| match x.split_once(':') {
         Some(("app", v)) => !v.is_empty() && v.len() <= 128 && !v.contains([',', '\\', '/']) && !v.chars().any(char::is_control),
         Some(("site", v)) => valid_domain(v),
         _ => false,
+    };
+    match x.split_once(':') {
+        Some(("skip", inner)) => plain(inner),
+        Some(("maybe" | "keep", inner)) => inner.starts_with("app:") && plain(inner),
+        _ => plain(x),
     }
 }
 
@@ -157,10 +162,11 @@ pub fn follow_key(value: &str) -> String {
     format!("follow-{slug}-{:04x}", h & 0xffff)
 }
 
-/// Строки файла правил: найденные помощники и сайты.
+/// Строки файла правил: найденные помощники и сайты (без «может быть»).
 pub fn follow_lines(r: &RouteRule) -> String {
     r.learned
         .iter()
+        .map(|x| x.strip_prefix("keep:").unwrap_or(x))
         .filter_map(|x| match x.split_once(':') {
             Some(("app", v)) if valid_learned(x) => Some(format!("PROCESS-NAME,{v}")),
             Some(("site", v)) if valid_learned(x) => Some(format!("DOMAIN-SUFFIX,{v}")),
@@ -373,11 +379,39 @@ fn norm(s: &str) -> String {
     if s.contains('/') { s.to_string() } else { format!("{s}/32") }
 }
 
+/// Адаптер для новых настроек. Linux — пусто, «автоматически»: движок сам идёт
+/// за маршрутом по умолчанию, и ноутбук переживает переход с кабеля на Wi-Fi.
+fn first_interface() -> String {
+    if cfg!(windows) { crate::platform::default_interface().filter(|i| valid_iface(i)).unwrap_or_default() } else { String::new() }
+}
+
+/// Адаптер, через который ПК ходит мимо туннеля: выбранный или, если
+/// «автоматически», — с маршрутом по умолчанию.
+pub fn out_iface() -> String {
+    let i = load().interface;
+    if i.is_empty() { crate::platform::default_interface().unwrap_or_default() } else { i }
+}
+
+/// Сохранённого адаптера больше нет (новая карта, Windows дала другое имя):
+/// движок с ним не соединится ни с чем. Берём тот, через который ПК сейчас в
+/// сети. Выключенный или ещё не поднявшийся адаптер — не повод менять выбор.
+pub fn settle_interface() -> Result<(), String> {
+    let mut n = load();
+    if n.interface.is_empty() || crate::platform::adapter_exists(&n.interface) {
+        return Ok(());
+    }
+    let gone = std::mem::replace(&mut n.interface, first_interface());
+    if cfg!(windows) && n.interface.is_empty() {
+        return Err(format!("Сетевого адаптера «{gone}» больше нет, а другого подключённого wpx не видит. Подключите сеть или выберите адаптер: «Движок» → «Физический адаптер»."));
+    }
+    save(&n)
+}
+
 pub fn load() -> NetSettings {
     let mut s: NetSettings = std::fs::read_to_string(config::data_dir().join("engine.json"))
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_else(|| NetSettings { interface: crate::platform::default_interface().unwrap_or_else(|| "Ethernet".into()), ..NetSettings::default() });
+        .unwrap_or_else(|| NetSettings { interface: first_interface(), ..NetSettings::default() });
     // Старый файл без `udp`: снятый переключатель «Блокировать UDP» = «пропускать».
     if !std::fs::read_to_string(config::data_dir().join("engine.json")).map(|t| t.contains("\"udp\"")).unwrap_or(true) && !s.block_udp {
         s.udp = "allow".into();
@@ -398,7 +432,7 @@ pub fn load() -> NetSettings {
     // адаптеров попадают в скрипты администратора: недопустимые не берём.
     let bad_names = (!s.interface.is_empty() && !valid_iface(&s.interface)) || !valid_tun(&s.tun_device);
     if !s.interface.is_empty() && !valid_iface(&s.interface) {
-        s.interface = crate::platform::default_interface().filter(|i| valid_iface(i)).unwrap_or_default();
+        s.interface = first_interface();
     }
     if !valid_tun(&s.tun_device) {
         s.tun_device = "wpx".into();
@@ -487,6 +521,7 @@ pub fn validate(s: &NetSettings) -> Result<(), String> {
             "site" => valid_domain(r.value.trim()),
             "preset" => PRESETS.iter().any(|p| p.0 == r.value) || s.sets.iter().any(|u| u.id == r.value),
             "list" => LISTS.iter().any(|l| l.0 == r.value),
+            "tool" => crate::engine::tools::by_id(&r.value).is_some(),
             _ => false,
         };
         if !ok_value {
@@ -874,6 +909,7 @@ pub fn build_with(ch: &Chain, n: &NetSettings, extras: &[Extra], reserve: Option
                 false,
             )),
             "site" => matchers.push((format!("DOMAIN-SUFFIX,{}", v.to_ascii_lowercase()), false)),
+            "tool" => matchers.extend(crate::engine::tools::by_id(v).into_iter().flat_map(crate::engine::tools::matchers).map(|m| (m, false))),
             "list" => add_list(v, &mut matchers),
             "preset" => {
                 if let Some((_, _, domains, lists)) = PRESETS.iter().find(|p| p.0 == v) {
@@ -970,7 +1006,6 @@ pub fn build_with(ch: &Chain, n: &NetSettings, extras: &[Extra], reserve: Option
         "allow-lan": false,
         "bind-address": "127.0.0.1",
         "mixed-port": n.mixed_port,
-        "interface-name": n.interface,
         // Имя процесса у соединений — для «Кто ест туннель».
         "find-process-mode": "always",
         // Закрепление точки (умный выбор, удержание при скачках) живёт до
@@ -1004,8 +1039,17 @@ pub fn build_with(ch: &Chain, n: &NetSettings, extras: &[Extra], reserve: Option
             "route-exclude-address": exclude
         }
     });
+    // Пусто — движок сам следит за маршрутом по умолчанию.
+    if !n.interface.is_empty() {
+        cfg["interface-name"] = json!(n.interface);
+    }
     if cfg!(not(windows)) {
         cfg["routing-mark"] = json!(ROUTING_MARK);
+    }
+    if !selective {
+        // Ping движок отправляет сам, напрямую — с настоящего адреса ПК. Когда
+        // через туннель идёт всё, это утечка: отвечаем на него на месте.
+        cfg["tun"]["disable-icmp-forwarding"] = json!(true);
     }
     if v6 {
         // Имена — через fake-ip IPv4 (DNS без AAAA); IPv6-адреса,
@@ -1084,6 +1128,7 @@ mod tests {
         let g = c["proxy-groups"].as_array().unwrap().iter().find(|g| g["name"] == DNS_GROUP).unwrap();
         assert_eq!((g["type"].as_str(), g["proxies"][1].as_str()), (Some("fallback"), Some("DIRECT")));
         assert_eq!(c["sniffer"]["enable"], true);
+        assert_eq!(c["tun"]["disable-icmp-forwarding"], true, "ping мимо туннеля не уходит");
         // «Только выбранное»: без правила — напрямую.
         let c = build(&chain(&st, &prof("http", true)), &NetSettings { mode: "apps".into(), ..n.clone() }).unwrap();
         assert!(c["dns"]["nameserver"][0].as_str().unwrap().contains("77.88.8.8"));

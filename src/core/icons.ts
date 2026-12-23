@@ -9,6 +9,7 @@ export const ICON = {
   server: s('<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/>'),
   entry: s('<circle cx="12" cy="12" r="8"/><path d="M8 12h8M13 9l3 3-3 3"/>'),
   app: s('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01"/>'),
+  terminal: s('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9.5l2.8 2.5L7 14.5M12.5 15H17"/>'),
   search: s('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
   pin: s('<path d="M12 21s-6.5-5.7-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.3 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.4"/>'),
   globe: s('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),

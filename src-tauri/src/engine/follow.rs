@@ -1,7 +1,10 @@
 //! «Программа и всё, что она запускает». У правила для приложения с `follow`
 //! wpx сам находит её помощников — процессы, которые она запустила (Codex у
-//! ChatGPT), — и ведёт их тем же путём. У общих помощников (WebView2, node,
-//! PowerShell) имя exe одно на многие программы — по имени их не берём, а
+//! ChatGPT), — и ведёт их тем же путём. Помощник — это файл той же программы
+//! или того же издателя (`related`). Чужую программу, которую просто открыли
+//! из неё (игра из лаунчера, Path of Building из Codex), не ведём — только
+//! показываем (`maybe:`), решает человек. У общих помощников (WebView2, node,
+//! curl) имя exe одно на многие программы — по имени их не берём, а
 //! берём сайты, на которые ходят именно экземпляры этой программы:
 //! соединение движка → локальный порт → процесс. Найденное — в правиле
 //! (`learned`); движок берёт правила у окна по 127.0.0.1 (http-провайдер)
@@ -12,6 +15,7 @@
 //! В лаборатории рабочий движок чужой: только запоминаем и показываем.
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use sysinfo::{Pid, Process, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
@@ -27,7 +31,15 @@ const SHARED: &[&str] = &[
     "msedgewebview2.exe", "node.exe", "python.exe", "pythonw.exe", "java.exe", "javaw.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
     "conhost.exe", "openconsole.exe", "windowsterminal.exe", "git.exe", "bash.exe", "sh.exe", "wsl.exe", "rundll32.exe", "dllhost.exe",
     "svchost.exe", "explorer.exe", "werfault.exe", "crashpad_handler.exe",
+    // Инструменты разработчика: ими пользуются все программы и сам человек.
+    "curl.exe", "wget.exe", "rg.exe", "where.exe", "ffmpeg.exe", "ffprobe.exe", "bun.exe", "deno.exe", "go.exe", "cargo.exe", "ssh.exe",
+    "tar.exe", "7z.exe", "uv.exe", "npm.exe", "npx.exe", "pip.exe", "gh.exe", "python3.exe", "zsh.exe", "fish.exe", "dash.exe",
+    // Браузеры: запустить их может кто угодно, правило для них — отдельное.
+    "chrome.exe", "chromium.exe", "msedge.exe", "firefox.exe", "chrome-headless-shell.exe",
 ];
+
+/// Больше стольких «может быть» у правила не держим.
+const MAYBE_MAX: usize = 12;
 
 /// Не запоминаем вовсе: российские зоны и служебные адреса Windows и центров
 /// сертификации — у любого приложения они открываются напрямую.
@@ -40,7 +52,20 @@ const NEVER: &[&str] = &[
     "google.com", "gstatic.com", "googleapis.com", "gvt1.com", "gvt2.com", "microsoft.com", "live.com",
     "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com", "googletagmanager.com",
     "ipify.org", "getadblock.com", "adblockplus.org",
+    // Реклама и слежка: сайт без них работает, а туннель они занимают.
+    "googletagservices.com", "adnxs.com", "adsrvr.org", "bidswitch.net", "casalemedia.com", "creative-serving.com", "criteo.com", "criteo.net",
+    "mfadsrvr.com", "pubmatic.com", "rubiconproject.com", "openx.net", "smartadserver.com", "taboola.com", "outbrain.com", "teads.tv",
+    "amazon-adsystem.com", "scorecardresearch.com", "quantserve.com", "demdex.net", "rlcdn.com", "3lift.com", "sharethrough.com", "media.net",
+    "id5-sync.com", "adform.net", "hotjar.com", "clarity.ms",
 ];
+
+/// Служебные поддомены рекламы и статистики: `px.ads.linkedin.com` висит, а
+/// запомнили бы мы весь linkedin.com.
+const NOISE: &[&str] = &["ad", "ads", "adserver", "analytics", "beacon", "beacons", "metrics", "pixel", "px", "rtb", "stats", "sync", "telemetry", "track", "tracking"];
+
+fn noise(host: &str) -> bool {
+    host.split('.').any(|l| NOISE.contains(&l.to_ascii_lowercase().as_str()))
+}
 
 /// Стоит ли запоминать адрес `d` у правила `r`: не российская зона, не
 /// служебный адрес, не убран вручную (`skip:`) и на него нет правила «напрямую».
@@ -90,6 +115,36 @@ fn domain_of(host: &str) -> Option<String> {
     let p: Vec<&str> = h.split('.').collect();
     let n = if p.len() >= 3 && ["co", "com", "net", "org", "gov", "edu", "ac", "or", "ne", "go"].contains(&p[p.len() - 2]) { 3 } else { 2 };
     Some(p[p.len().saturating_sub(n)..].join("."))
+}
+
+/// Чьё это: слово, по которому видно издателя или программу, — папка сразу
+/// под «Program Files», «AppData\\Local», `/opt`, `~/.local/share`…
+/// («OpenAI.ChatGPT-Desktop_1.2» и «OpenAI\\Codex» → «openai»). Общие папки
+/// (Microsoft, npm, Temp) хозяина не выдают.
+fn owner(exe: &str) -> Option<String> {
+    const ROOTS: &[&str] = &[
+        "windowsapps", "program files", "program files (x86)", "programs", "packages", "local", "roaming", "programdata", "node_modules",
+        "opt", "share", "lib", "snap", "app",
+    ];
+    const NOBODY: &[&str] = &["microsoft", "common files", "temp", "npm", "node_modules", "package cache", "google", "windows", "bin", "x86_64-linux-gnu"];
+    let low = exe.to_lowercase().replace('\\', "/");
+    let p: Vec<&str> = low.split('/').filter(|s| !s.is_empty()).collect();
+    let dirs = &p[..p.len().saturating_sub(1)];
+    (1..dirs.len())
+        .filter(|&i| ROOTS.contains(&dirs[i - 1]) && !ROOTS.contains(&dirs[i]))
+        .map(|i| dirs[i].trim_start_matches('@').split(['.', '_', '-', ' ']).next().unwrap_or(""))
+        .find(|w| w.len() > 2 && !NOBODY.contains(w))
+        .map(str::to_string)
+}
+
+/// Помощник ли `child` программы `app` (полные пути): лежит в её папке или у
+/// неё тот же издатель.
+fn related(app: &str, child: &str) -> bool {
+    let dir = |p: &str| Path::new(&p.replace('\\', "/")).parent().map(|d| d.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let (a, c) = (dir(app), dir(child));
+    // Сами по себе «Program Files» или `/usr/bin` — не папка программы.
+    let own = a.matches('/').count() >= 2 && !a.ends_with("/bin") && (c == a || c.starts_with(&format!("{a}/")));
+    own || owner(app).is_some_and(|x| owner(child).as_deref() == Some(&x))
 }
 
 /// Владельцы TCP-соединений: локальный порт → процесс (Linux: /proc —
@@ -161,12 +216,15 @@ fn to_tunnel(r: &RouteRule) -> bool {
     r.target != "direct" && r.target != "block"
 }
 
-/// Найти новое у правил с `follow`: помощников и сайты общих помощников.
+/// Найти новое у правил с `follow`: помощников («app:»), чужие программы,
+/// которые она запускала («maybe:app:»), и сайты общих помощников.
 async fn scan(sys: &mut System, n: &NetSettings) -> Vec<(String, Vec<String>)> {
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::new().with_exe(UpdateKind::OnlyIfNotSet));
     let mut kids: HashMap<Pid, Vec<Pid>> = HashMap::new();
     for (pid, p) in sys.processes() {
-        if let Some(pp) = p.parent() {
+        // Номер процесса мог достаться другому: родитель моложе «ребёнка» —
+        // не родитель (так к ChatGPT прибивались чужие программы).
+        if let Some(pp) = p.parent().filter(|pp| sys.process(*pp).is_some_and(|x| x.start_time() <= p.start_time())) {
             kids.entry(pp).or_default().push(*pid);
         }
     }
@@ -177,7 +235,19 @@ async fn scan(sys: &mut System, n: &NetSettings) -> Vec<(String, Vec<String>)> {
     let mut shared: HashMap<u32, usize> = HashMap::new();
     for r in rules.iter().copied() {
         let want = base(&r.value).to_lowercase();
-        let known: HashSet<String> = r.learned.iter().filter_map(|x| x.strip_prefix("app:")).map(str::to_lowercase).collect();
+        // Уже ведём: найденное само и то, что велел вести человек.
+        let kept: HashSet<String> = r.learned.iter().filter_map(|x| x.strip_prefix("keep:app:")).map(str::to_lowercase).collect();
+        let known: HashSet<String> = r.learned.iter().filter_map(|x| x.strip_prefix("app:")).map(str::to_lowercase).chain(kept.iter().cloned()).collect();
+        // Где лежит сама программа (у установленной копии может быть не одна).
+        let homes: Vec<String> = sys
+            .processes()
+            .values()
+            .filter(|p| exe_name(p).to_lowercase() == want)
+            .filter_map(|p| p.exe().map(|e| e.to_string_lossy().to_string()))
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        let ours = |path: &str| homes.iter().any(|h| related(h, path));
         let mut stack: Vec<Pid> = sys
             .processes()
             .iter()
@@ -198,10 +268,14 @@ async fn scan(sys: &mut System, n: &NetSettings) -> Vec<(String, Vec<String>)> {
             let Some(p) = sys.process(*pid) else { continue };
             let name = exe_name(p);
             let low = name.to_lowercase();
-            if low == want || known.contains(&low) {
+            if low == want || kept.contains(&low) {
                 continue;
             }
             let path = p.exe().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+            // Нет доступа к пути процесса — судить не о чем.
+            if path.is_empty() || homes.is_empty() {
+                continue;
+            }
             let system = path.starts_with(&windir) || (cfg!(not(windows)) && ["/usr/", "/bin/", "/sbin/", "/lib"].iter().any(|s| path.starts_with(s)));
             let shared_name = SHARED.iter().any(|s| s.trim_end_matches(".exe") == low.trim_end_matches(".exe"));
             if shared_name || system {
@@ -210,8 +284,10 @@ async fn scan(sys: &mut System, n: &NetSettings) -> Vec<(String, Vec<String>)> {
                 }
                 continue;
             }
-            let it = format!("app:{name}");
-            if !items.contains(&it) && !r.learned.contains(&format!("skip:{it}")) {
+            let own = format!("app:{name}");
+            let it = if ours(&path) { own.clone() } else { format!("maybe:{own}") };
+            // Прежние версии запоминали и чужие — такие переводим в «может быть».
+            if !items.contains(&it) && !r.learned.contains(&it) && !r.learned.contains(&format!("skip:{own}")) {
                 items.push(it);
             }
         }
@@ -227,7 +303,7 @@ async fn scan(sys: &mut System, n: &NetSettings) -> Vec<(String, Vec<String>)> {
                     let Some(ri) = owners.get(&c.sport).and_then(|pid| shared.get(pid)) else { continue };
                     let Some(d) = domain_of(&c.host) else { continue };
                     let it = format!("site:{d}");
-                    if worth(&d, rules[*ri], n) && !out[*ri].1.contains(&it) {
+                    if !noise(&c.host) && worth(&d, rules[*ri], n) && !out[*ri].1.contains(&it) {
                         out[*ri].1.push(it);
                     }
                 }
@@ -273,7 +349,7 @@ impl SiteWatch {
         self.active.retain(|_, t| now - *t < 120_000);
         let mut out: Vec<(String, String)> = vec![];
         for c in conns {
-            let Some(d) = domain_of(&c.host).filter(|_| stuck(c, now)) else { continue };
+            let Some(d) = domain_of(&c.host).filter(|_| stuck(c, now) && !noise(&c.host)) else { continue };
             let item = format!("site:{d}");
             let p = c.process.to_ascii_lowercase();
             let near = sites
@@ -382,8 +458,7 @@ pub fn spawn(app: AppHandle) {
             for (kind, value, items) in found {
                 let Some(r) = n.rules.iter_mut().find(|r| r.kind == kind && r.follow && r.value.eq_ignore_ascii_case(&value)) else { continue };
                 for it in items {
-                    if !r.learned.contains(&it) && !r.learned.contains(&format!("skip:{it}")) {
-                        r.learned.push(it.clone());
+                    if remember(&mut r.learned, &it) {
                         news.push(Learned { kind, app: r.value.clone(), item: it });
                     }
                 }
@@ -399,8 +474,24 @@ pub fn spawn(app: AppHandle) {
     });
 }
 
-/// Найденное прежними версиями без фильтра: российские зоны и служебные
-/// адреса открываются напрямую — убрать (насовсем, как вручную).
+/// Запомнить найденное. Программа — в одном виде: помощник или «может быть»
+/// (новое решение заменяет прежнее, выбор человека — нет).
+fn remember(learned: &mut Vec<String>, it: &str) -> bool {
+    let bare = it.strip_prefix("maybe:").unwrap_or(it);
+    if learned.iter().any(|x| x == it || ["skip:", "keep:"].iter().any(|m| x.strip_prefix(m) == Some(bare))) {
+        return false;
+    }
+    learned.retain(|x| x.strip_prefix("maybe:").unwrap_or(x) != bare);
+    if it.starts_with("maybe:") && learned.iter().filter(|x| x.starts_with("maybe:")).count() >= MAYBE_MAX {
+        return false;
+    }
+    learned.push(it.into());
+    true
+}
+
+/// Найденное прежними версиями без фильтра: российские зоны, реклама и
+/// служебные адреса — убрать (насовсем, как вручную); общие инструменты
+/// (curl, ffmpeg) по имени больше не ведём.
 async fn tidy() {
     let mut n = netcfg::load();
     let mut changed = false;
@@ -416,22 +507,28 @@ async fn tidy() {
             r.learned.push(format!("skip:{x}"));
             changed = true;
         }
+        let before = r.learned.len();
+        r.learned.retain(|x| !x.strip_prefix("app:").is_some_and(|a| SHARED.contains(&a.to_lowercase().as_str())));
+        changed |= r.learned.len() != before;
     }
     if changed && netcfg::save(&n).is_ok() {
         push(&n).await;
     }
 }
 
-/// Убрать найденное из правила (и сразу из движка).
+/// Решить судьбу найденного (сразу и в движке): `keep` — вести тем же путём,
+/// иначе — убрать и больше не находить. `item` — без пометок: «app:…», «site:…».
 #[tauri::command]
-pub async fn follow_forget(app: String, item: String) -> Result<(), String> {
+pub async fn follow_set(kind: String, value: String, item: String, keep: bool) -> Result<(), String> {
     let mut n = netcfg::load();
-    let r = n.rules.iter_mut().find(|r| netcfg::follows(r) && r.value.eq_ignore_ascii_case(&app)).ok_or("нет такого правила")?;
-    r.learned.retain(|x| x != &item);
-    let skip = format!("skip:{item}");
-    if netcfg::valid_learned(&skip) && !r.learned.contains(&skip) {
-        r.learned.push(skip);
+    let r = n.rules.iter_mut().find(|r| netcfg::follows(r) && r.kind == kind && r.value.eq_ignore_ascii_case(&value)).ok_or("нет такого правила")?;
+    let bare = ["maybe:", "keep:", "skip:"].iter().find_map(|m| item.strip_prefix(m)).unwrap_or(&item).to_string();
+    let mark = if !keep { format!("skip:{bare}") } else if bare.starts_with("app:") { format!("keep:{bare}") } else { bare.clone() };
+    if !netcfg::valid_learned(&mark) {
+        return Err(format!("«{bare}» — не похоже на программу или сайт"));
     }
+    r.learned.retain(|x| x != &bare && !["maybe:", "keep:", "skip:"].iter().any(|m| x.strip_prefix(m) == Some(bare.as_str())));
+    r.learned.push(mark);
     netcfg::save(&n)?;
     push(&n).await;
     Ok(())
@@ -458,9 +555,10 @@ mod tests {
             value: "ChatGPT.exe".into(),
             target: "main".into(),
             follow: true,
-            learned: vec!["app:codex.exe".into(), "site:oaistatic.com".into(), "app:bad,exe".into(), "x:y".into()],
+            learned: ["app:codex.exe", "site:oaistatic.com", "maybe:app:Skydive.exe", "keep:app:helper.exe", "skip:app:rg.exe", "app:bad,exe", "x:y"].map(String::from).to_vec(),
         };
-        assert_eq!(netcfg::follow_lines(&r), "PROCESS-NAME,codex.exe\nDOMAIN-SUFFIX,oaistatic.com\n");
+        // «Может быть» и убранное движку не отдаём.
+        assert_eq!(netcfg::follow_lines(&r), "PROCESS-NAME,codex.exe\nDOMAIN-SUFFIX,oaistatic.com\nPROCESS-NAME,helper.exe\n");
         let k = netcfg::follow_key("ChatGPT.exe");
         assert!(k.starts_with("follow-chatgpt-") && k.len() == "follow-chatgpt-".len() + 4, "{k}");
         assert_ne!(netcfg::follow_key(r"C:\A\app.exe"), netcfg::follow_key(r"C:\B\app.exe"));
@@ -534,6 +632,53 @@ mod tests {
         assert!(ok.starts_with("HTTP/1.1 200") && ok.ends_with("PROCESS-NAME,codex.exe\n"), "{ok}");
         assert!(reply(&n, "GET /../config.yaml HTTP/1.1\r\n\r\n").starts_with("HTTP/1.1 404"));
         assert!(reply(&n, "").starts_with("HTTP/1.1 404"));
+    }
+
+    /// Помощник — из папки программы или того же издателя; открытое из неё
+    /// чужое — нет.
+    #[test]
+    fn helpers_are_related() {
+        let gpt = r"C:\Program Files\WindowsApps\OpenAI.ChatGPT-Desktop_1.2025.300.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe";
+        for own in [
+            r"C:\Program Files\WindowsApps\OpenAI.ChatGPT-Desktop_1.2025.300.0_x64__2p2nqsd0c76g0\app\resources\codex.exe",
+            r"C:\Users\u\AppData\Local\OpenAI\Codex\bin\codex-computer-use.exe",
+            r"C:\Users\u\AppData\Roaming\npm\node_modules\@openai\codex\vendor\codex.exe",
+        ] {
+            assert!(related(gpt, own), "{own}");
+        }
+        for alien in [
+            r"C:\Users\u\AppData\Roaming\Path of Building Community (PoE2)\Path of Building-PoE2.exe",
+            r"C:\Users\u\AppData\Local\Discord\app-1.0.9\DiscordSystemHelper.exe",
+            r"C:\Users\u\AppData\Local\ms-playwright\chromium-1200\ffmpeg.exe",
+            r"C:\Program Files\Git\mingw64\bin\curl.exe",
+            r"D:\Games\Skydive\Skydive.exe",
+        ] {
+            assert!(!related(gpt, alien), "{alien}");
+        }
+        assert!(related("/opt/Telegram/Telegram", "/opt/Telegram/Updater"));
+        assert!(related("/usr/lib/firefox-esr/firefox-esr", "/usr/lib/firefox-esr/crashreporter"));
+        // Общие папки хозяина не выдают.
+        assert!(!related("/usr/bin/code", "/usr/bin/telegram-desktop"));
+        assert!(!related(r"C:\Users\u\AppData\Local\Microsoft\Teams\Teams.exe", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"));
+    }
+
+    #[test]
+    fn remembers_one_verdict_per_program() {
+        let mut v = vec!["app:Skydive.exe".to_string(), "skip:app:rg.exe".into(), "keep:app:helper.exe".into()];
+        // Прежняя версия вела чужую программу — теперь это «может быть».
+        assert!(remember(&mut v, "maybe:app:Skydive.exe"));
+        assert_eq!(v.iter().filter(|x| x.contains("Skydive")).count(), 1);
+        // Решение человека не меняем.
+        assert!(!remember(&mut v, "app:rg.exe") && !remember(&mut v, "maybe:app:helper.exe"));
+        for i in 0..20 {
+            remember(&mut v, &format!("maybe:app:x{i}.exe"));
+        }
+        assert_eq!(v.iter().filter(|x| x.starts_with("maybe:")).count(), MAYBE_MAX);
+    }
+
+    #[test]
+    fn ads_are_noise() {
+        assert!(noise("px.ads.linkedin.com") && noise("pixel.rubiconproject.com") && !noise("scontent.cdninstagram.com") && !noise("uploads.example.com"));
     }
 
     #[test]

@@ -1524,7 +1524,7 @@
   "через что пускать…": "route through…",
   "снять выбор": "clear selection",
   "отметьте правила, чтобы сменить им путь разом": "tick rules to change their route at once",
-  "Отметить правило": "Select rule",
+  "Отметить правило": "Select the rule",
   "Как человек будет подключаться": "How the person will connect",
   "AmneziaWG упал: не хватило памяти контейнеру": "AmneziaWG crashed: the container ran out of memory",
   "был остановлен — запустил": "was stopped — started it",
@@ -1588,7 +1588,76 @@
   "Объединить": "Combine",
   "Мои сайты": "My sites",
   "До сервера wpx идёт напрямую с этого ПК; не откроется — пойдёт через другой ваш сервер.": "wpx reaches the server directly from this PC; if that fails, it goes through another of your servers.",
-  "Если у сервера есть IPv6 — добавьте его по IPv6-адресу: из России его режут реже.": "If the server has IPv6, add it by its IPv6 address: from Russia it’s filtered less often."
+  "Если у сервера есть IPv6 — добавьте его по IPv6-адресу: из России его режут реже.": "If the server has IPv6, add it by its IPv6 address: from Russia it’s filtered less often.",
+  "Какой программе или сайту каким путём ходить: через нужный профиль, напрямую или никуда.": "Which app or site takes which path: through a profile, direct, or nowhere.",
+  "Что добавить? Имя программы, адрес сайта или сразу несколько адресов": "What to add? An app name, a site address, or several addresses at once",
+  "Что показать": "What to show",
+  "Программы": "Apps",
+  "Сайты": "Sites",
+  "ИИ в терминале": "AI in the terminal",
+  "отмена": "cancel",
+  "установлен": "installed",
+  "не найден на этом ПК": "not found on this PC",
+  "Программы появятся, когда выйдут в сеть. Нужной нет — введите её имя в поиске.": "Apps show up once they go online. Not here? Type its name in the search.",
+  "Сайты появятся, когда вы их откроете. Нужного нет — введите его адрес в поиске.": "Sites show up once you open them. Not here? Type its address in the search.",
+  "Ничего не нашлось. Введите имя программы (telegram) или адрес сайта (chatgpt.com).": "Nothing found. Enter an app name (telegram) or a site address (chatgpt.com).",
+  "Ничего не нашлось.": "Nothing found.",
+  "найти правило": "find a rule",
+  "выбрать несколько": "select several",
+  "готово": "done",
+  "Как показать правила": "How to show the rules",
+  "по путям": "by path",
+  "Видно, что ходит через каждый профиль": "See what goes through each profile",
+  "В этом порядке правила проверяются": "Rules are checked in this order",
+  "Правила проверяются сверху вниз: срабатывает первое, под которое подошли программа или сайт.": "Rules are checked top to bottom: the first one that fits the app or site wins.",
+  "Правил пока нет — всё идёт одним путём, как выбрано ниже. Отметьте программу или сайт выше, чтобы пустить их иначе.": "No rules yet — everything takes the one path chosen below. Pick an app or site above to send it another way.",
+  "что не попало ни в одно правило": "whatever no rule matched",
+  "Профиль удалён": "Profile deleted",
+  "профиль удалён — выберите путь": "profile deleted — choose a path",
+  "Куда пускать": "Where to send",
+  "не сработает": "won’t apply",
+  "повтор": "duplicate",
+  "программа и сайты сервиса": "the app and the service’s sites",
+  "с готовыми списками": "with ready-made lists",
+  "Поднять выше": "Move above it",
+  "Что внутри": "What’s inside",
+  "Только сама программа. Её помощников wpx ведёт следом, когда правило ведёт в профиль.": "Just the app itself. wpx brings its helpers along when the rule leads to a profile.",
+  "Сайт и все его поддомены.": "The site and all its subdomains.",
+  "Ведёт программу в терминале и сайты сервиса — вход и работа идут с одного адреса.": "Covers the terminal app and the service’s sites — signing in and working use one address.",
+  "Одно правило сразу на все адреса набора.": "One rule for every address in the set.",
+  "И то, что сайт подгружает": "And what the site loads",
+  "И её помощников": "And its helpers",
+  "wpx сам находит адреса, с которых сайт берёт картинки и видео и которые напрямую не открываются (как cdninstagram.com у Instagram).": "wpx finds the addresses the site loads images and video from that don’t open directly (like cdninstagram.com for Instagram).",
+  "wpx сам находит процессы той же программы (как Codex у ChatGPT) и адреса, на которые они ходят.": "wpx finds processes that belong to the same app (like Codex for ChatGPT) and the addresses they use.",
+  "Идут тем же путём": "Take the same path",
+  "Запускала, но это другие программы — не ведём. Нужна какая-то — нажмите «+»": "It launched these, but they are other apps — left alone. Need one? Press “+”",
+  "Вести тем же путём": "Send the same way",
+  "Убрать и больше не находить": "Remove and don’t find again",
+  "Пока ничего не нашлось — появится, когда вы откроете сайт.": "Nothing found yet — it appears once you open the site.",
+  "Пока ничего не нашлось — появится, когда программа поработает.": "Nothing found yet — it appears once the app has been running.",
+  "отметьте правила, чтобы сменить им путь или убрать разом": "select rules to change their path or remove them together",
+  "убрать": "remove",
+  "Правило ведёт саму программу в терминале — всё, что она открывает, — и сайты сервиса. Поэтому вход в аккаунт в браузере и работа в терминале идут с одного адреса.": "The rule covers the terminal app itself — everything it opens — and the service’s sites. So signing in in the browser and working in the terminal use one address.",
+  "Всё, что не попало в правила, идёт напрямую. Если на роутере kill switch, он прямой трафик не выпустит — тогда выберите рабочий профиль.": "Anything no rule matched goes direct. A kill switch on the router won’t let direct traffic out — choose the active profile then.",
+  "Изменения ещё не действуют": "Changes aren’t in effect yet",
+  "Отменить": "Discard",
+  "Сохранить на потом": "Save for later",
+  "Движок возьмёт правила при следующем перезапуске": "The engine picks the rules up on its next restart",
+  "✓ правила в порядке": "✓ the rules are fine",
+  "VPN ещё не настроен": "VPN isn’t set up yet",
+  "Настроить VPN": "Set up VPN",
+  "Не включена": "Off",
+  "Добавьте профиль — ссылку на VPN, прокси или свой сервер — и нажмите «Сделать рабочим». Движок wpx поставит сам.": "Add a profile — a VPN link, a proxy or your own server — and press “Make active”. wpx installs the engine by itself.",
+  "ещё до входа в систему": "even before you sign in",
+  "Установка движка: mihomo, служба wpx-engine, правила защиты": "Engine install: mihomo, the wpx-engine service, protection rules",
+  "автоматически — через который ПК сейчас в сети": "automatic — the one the PC is online through",
+  "Отменено в окне подтверждения — ничего не изменено": "Cancelled in the confirmation window — nothing changed",
+  "некому спросить пароль администратора: нет ни агента polkit, ни терминала с sudo. Поставьте агент polkit (например, lxpolkit) и повторите": "there is nothing to ask for the administrator password: no polkit agent and no terminal with sudo. Install a polkit agent (such as lxpolkit) and try again",
+  "нет программы nft — поставьте nftables": "the nft program is missing — install nftables",
+  "система не приняла правила nftables — туннель без них не запускаю": "the system rejected the nftables rules — the tunnel won’t start without them",
+  "Движок привязан к сетевому адаптеру, которого больше нет": "The engine is tied to a network adapter that no longer exists",
+  "введите пароль администратора — wpx настроит движок и закроет это окно": "enter the administrator password — wpx will set up the engine and close this window",
+  "нет такого правила": "no such rule"
  },
  "patterns": [
   [
@@ -4030,6 +4099,78 @@
   [
    "{}. Через ваши серверы путь тоже не нашёлся.",
    "{}. No path through your servers either."
+  ],
+  [
+   "с помощниками: {}",
+   "with helpers: {}"
+  ],
+  [
+   "с адресами: {}",
+   "with addresses: {}"
+  ],
+  [
+   "на выбор: {}",
+   "to choose: {}"
+  ],
+  [
+   "То же самое уже делает правило «{}» — это можно убрать.",
+   "The rule “{}” already does the same — you can remove this one."
+  ],
+  [
+   "Раньше срабатывает правило «{}». Чтобы работало это, поднимите его выше.",
+   "The rule “{}” fires first. To make this one work, move it above."
+  ],
+  [
+   "Уже есть в правиле «{}»",
+   "Already covered by the rule “{}”"
+  ],
+  [
+   "Раньше срабатывает «{}»",
+   "“{}” fires first"
+  ],
+  [
+   "{} — уже идёт: {}",
+   "{} — already set: {}"
+  ],
+  [
+   "{} — уже идёт по правилу «{}»: {}",
+   "{} — already covered by the rule “{}”: {}"
+  ],
+  [
+   "{} и ещё {}",
+   "{} and {} more"
+  ],
+  [
+   "{} — сейчас не подключён",
+   "{} — not connected now"
+  ],
+  [
+   "служба wpx-engine · {}",
+   "service wpx-engine · {}"
+  ],
+  [
+   "wpx установит свой движок (mihomo) и поднимет туннель с профилем",
+   "wpx will install its engine (mihomo) and bring up the tunnel with the profile"
+  ],
+  [
+   "{}: движок запускается, но интернет через профиль не идёт. Проверьте профиль кнопкой «Попробовать».",
+   "{}: the engine starts, but the internet doesn’t come through the profile. Check the profile with “Try”."
+  ],
+  [
+   "{}: выбранного сетевого адаптера больше нет. Выберите другой: «Движок» → «Физический адаптер».",
+   "{}: the chosen network adapter no longer exists. Pick another one: Engine → Physical adapter."
+  ],
+  [
+   "Сетевого адаптера «{}» больше нет, а другого подключённого wpx не видит. Подключите сеть или выберите адаптер: «Движок» → «Физический адаптер».",
+   "The network adapter “{}” no longer exists and wpx sees no other connected one. Connect to a network or pick an adapter: Engine → Physical adapter."
+  ],
+  [
+   "не сохранить {}: папка wpx принадлежит root (wpx запускали через sudo). Верните её себе: {}",
+   "can’t save {}: the wpx folder belongs to root (wpx was run with sudo). Take it back: {}"
+  ],
+  [
+   "нет программы nft — поставьте nftables: {}",
+   "the nft program is missing — install nftables: {}"
   ]
  ]
 }

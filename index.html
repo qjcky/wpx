@@ -66,7 +66,7 @@
           <button class="btn" id="btnReserve" hidden></button>
           <button class="btn" id="btnWhere" hidden title="Проверить путь до своего сервера: ПК → сервер → его интернет → протоколы">Где рвётся?</button>
           <button class="btn" id="btnPause" hidden></button>
-          <button class="btn big conn" id="btnRestart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/></svg>Перезапустить</button>
+          <button class="btn big conn" id="btnRestart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/></svg><span id="btnRestartText">Перезапустить</span></button>
         </div>
       </div>
       <div class="route-head"><span>Сетевой маршрут</span></div>
@@ -335,41 +335,41 @@
 
     <!-- Правила: что куда идёт -->
     <main class="page page-pad rules-page" id="pageRules" hidden>
-      <div class="page-head">
-        <h1>Правила</h1>
-        <div class="head-actions">
-          <span class="hint" id="ruCheckRes"></span>
-          <span class="ru-dirty" id="ruDirty" hidden>не применено</span>
-          <button class="btn" id="ruCheck" title="mihomo -t для конфига с этими правилами — систему не меняет">Проверить</button>
-          <button class="btn" id="ruSave" title="Сохранить — движок возьмёт при следующем перезапуске">Сохранить</button>
-          <button class="btn primary" id="ruApply" title="Сохранить и перезапустить движок — с откатом">Применить</button>
-        </div>
-      </div>
-      <p class="page-lead">Приложение или сайт — через нужный профиль, напрямую или в блок.</p>
+      <div class="page-head"><h1>Правила</h1></div>
+      <p class="page-lead">Какой программе или сайту каким путём ходить: через нужный профиль, напрямую или никуда.</p>
       <section class="card rp-card">
-        <label class="rp-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="ruQuery" placeholder="Приложение, сайт или набор — начните вводить или выберите ниже" spellcheck="false" autocomplete="off"></label>
-        <div class="rp-what" id="ruPickWhat"></div>
+        <label class="rp-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="ruQuery" placeholder="Что добавить? Имя программы, адрес сайта или сразу несколько адресов" spellcheck="false" autocomplete="off"></label>
+        <div class="rp-tabs" role="tablist" id="ruTabs" aria-label="Что показать"></div>
+        <div class="rp-chips" id="ruPickWhat"></div>
         <div class="rp-to" id="ruPickTo" hidden>
-          <div class="rp-to-head"><span class="rp-name" id="ruPickName"></span><button type="button" class="link" id="ruPickBack">← выбрать другое</button></div>
+          <div class="rp-to-head"><span class="rp-name" id="ruPickName"></span><button type="button" class="link" id="ruPickBack">отмена</button></div>
           <div class="rp-targets" id="ruTargets"></div>
         </div>
         <p class="note" id="ruNote" hidden></p>
       </section>
       <section class="card">
-        <div class="card-head"><h2>Правила <span class="ru-count" id="ruCount"></span></h2><span class="hint">сверху вниз — первое совпавшее решает</span></div>
-        <div class="ru-bulk" id="ruBulk" hidden></div>
-        <ol class="ru-list" id="ruList"></ol>
-        <p class="form-err" id="ruErr" hidden></p>
-      </section>
-      <section class="card">
-        <div class="card-head"><h2>Всё остальное</h2></div>
-        <div class="seg wide" role="radiogroup" id="ruDefault">
-          <button type="button" role="radio" data-v="strict" aria-checked="true">через рабочий профиль <b id="ruMainName"></b></button>
-          <button type="button" role="radio" data-v="apps" aria-checked="false">напрямую</button>
+        <div class="card-head ru-head"><h2>Что куда идёт <span class="ru-count" id="ruCount"></span></h2>
+          <div class="ru-tools" id="ruTools">
+            <label class="ru-find" id="ruFindBox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="ruFind" type="search" placeholder="найти правило" spellcheck="false" autocomplete="off"></label>
+            <button type="button" class="link" id="ruChoose">выбрать несколько</button>
+            <div class="seg" role="radiogroup" id="ruView" aria-label="Как показать правила">
+              <button type="button" role="radio" data-v="path" aria-checked="true" title="Видно, что ходит через каждый профиль">по путям</button>
+              <button type="button" role="radio" data-v="order" aria-checked="false" title="В этом порядке правила проверяются">по порядку</button>
+            </div>
+          </div>
         </div>
+        <div class="ru-bulk" id="ruBulk" hidden></div>
+        <p class="note" id="ruOrderNote" hidden>Правила проверяются сверху вниз: срабатывает первое, под которое подошли программа или сайт.</p>
+        <div id="ruList"></div>
+        <div class="rr rest" id="ruRest"></div>
         <p class="note" id="ruDefaultNote"></p>
-
       </section>
+      <div class="ru-bar" id="ruBar" hidden>
+        <span class="ru-bar-t"><b>Изменения ещё не действуют</b><span class="ru-state" id="ruState"></span></span>
+        <button type="button" class="btn" id="ruUndo">Отменить</button>
+        <button type="button" class="btn" id="ruSave" title="Движок возьмёт правила при следующем перезапуске">Сохранить на потом</button>
+        <button type="button" class="btn primary" id="ruApply" title="Сохранить и перезапустить движок — с откатом">Применить</button>
+      </div>
     </main>
 
     <!-- Свои серверы -->
@@ -480,7 +480,7 @@
         </div>
         <div class="pref"><span class="t">Запускать туннель при включении ПК</span>
           <label class="switch"><input type="checkbox" id="engBoot"><span></span></label>
-          <span class="d" id="engBootHint">ещё до входа в Windows</span></div>
+          <span class="d" id="engBootHint">ещё до входа в систему</span></div>
         <div class="pref" title="Раз в минуту: туннель лежит, а прокси отвечает — движок перезапускается сам, не чаще раза в 5 минут"><span class="t">Самовосстановление</span>
           <label class="switch"><input type="checkbox" id="engHeal"><span></span></label>
           <span class="d">туннель упал — движок перезапустится сам</span></div>

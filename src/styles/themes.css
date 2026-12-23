@@ -396,13 +396,13 @@ html[data-nav="rail"] .tabs button[aria-selected="true"]::after, html[data-nav="
 .set .prefs .pref:first-child { border-top: 0; }
 
 /* ═══ Кот (основная): мел на чёрной доске ═══ */
-:root[data-scene="cat"] { --display: "Ink Free", "Segoe Print", cursive; --ok: #f5f5ff; --radius: 16px; --sketch: 255px 15px 225px 15px / 15px 225px 15px 255px; }
-:where(html[data-scene="cat"]) .btn { --b-sheen: none; --b-base: #08080a; --b-edge: linear-gradient(rgb(255 255 255 / .75), rgb(255 255 255 / .55)); border-radius: var(--sketch); box-shadow: none; font-family: "Ink Free", "Segoe Print", cursive; font-size: 14.5px; font-weight: 600; }
+:root[data-scene="cat"] { --display: "Ink Free", "Segoe Print", "Comic Neue", system-ui, sans-serif; --ok: #f5f5ff; --radius: 16px; --sketch: 255px 15px 225px 15px / 15px 225px 15px 255px; }
+:where(html[data-scene="cat"]) .btn { --b-sheen: none; --b-base: #08080a; --b-edge: linear-gradient(rgb(255 255 255 / .75), rgb(255 255 255 / .55)); border-radius: var(--sketch); box-shadow: none; font-family: "Ink Free", "Segoe Print", "Comic Neue", system-ui, sans-serif; font-size: 14.5px; font-weight: 600; }
 :where(html[data-scene="cat"]) .btn:hover { transform: rotate(-1deg); }
 :where(html[data-scene="cat"]) .btn.primary { --b-base: #f1f1f4; --b-edge: linear-gradient(#fff, #fff); color: #050507; }
 :where(html[data-scene="cat"]) .btn.conn { --b-base: #08080a; --b-edge: linear-gradient(var(--state), var(--state)); color: var(--state); box-shadow: 0 0 18px -8px var(--state); }
 :where(html[data-scene="cat"]) .tabs { background: none; border-color: transparent; box-shadow: none; }
-:where(html[data-scene="cat"]) .tabs button { font-family: "Ink Free", "Segoe Print", cursive; font-size: 15px; }
+:where(html[data-scene="cat"]) .tabs button { font-family: "Ink Free", "Segoe Print", "Comic Neue", system-ui, sans-serif; font-size: 15px; }
 :where(html[data-scene="cat"]) .tabs button[aria-selected="true"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M2 5 C 20 1, 35 8, 52 4 S 85 2, 98 5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") left bottom 2px / 100% 7px no-repeat; color: #fff; border-color: transparent; box-shadow: none; animation: chalkLine 360ms ease-out; }
 :where(html[data-scene="cat"]) .tabs button[aria-selected="true"] svg { color: #fff; }
 :where(html[data-scene="cat"]) #main .card.pulse { border-radius: 22px 8px 26px 10px / 10px 26px 8px 22px; background: rgb(8 8 10 / .7); border: 1.5px solid rgb(255 255 255 / .55); box-shadow: none; }
@@ -525,7 +525,7 @@ html[data-scene="ramen"] .nt-body::after { left: 0; right: 0; height: 2px; opaci
 html[data-scene="techmark"] .nt-body::after { left: 0; right: 0; height: 2px; opacity: 1; background: var(--tm); }
 html[data-scene="techmark"] .nt-body, html[data-scene="bekind"] .nt-body, html[data-scene="ramen"] .nt-body { --rmax: 4px; }
 html[data-scene="focus"] .nt-body::after { opacity: .7; background: linear-gradient(90deg, transparent, #e9c8a8, transparent); }
-html[data-scene="cat"] .nt { --display: "Ink Free", "Segoe Print", cursive; }
+html[data-scene="cat"] .nt { --display: "Ink Free", "Segoe Print", "Comic Neue", system-ui, sans-serif; }
 
 /* Верхнее меню в узком окне (7 вкладок + настройки): плотнее, без переноса. */
 @media (max-width: 1320px) {

@@ -222,7 +222,7 @@ fn is_fake(ip: Ipv4Addr) -> bool {
 // ─── Проверка ────────────────────────────────────────────────────
 
 pub async fn leaks() -> LeakCheck {
-    let alias = crate::engine::netcfg::load().interface;
+    let alias = crate::engine::netcfg::out_iface();
     let local = {
         let a = alias.clone();
         tokio::task::spawn_blocking(move || crate::servers::ssh::phys_ip(&a)).await.ok().flatten()
