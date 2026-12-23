@@ -1657,7 +1657,14 @@
   "система не приняла правила nftables — туннель без них не запускаю": "the system rejected the nftables rules — the tunnel won’t start without them",
   "Движок привязан к сетевому адаптеру, которого больше нет": "The engine is tied to a network adapter that no longer exists",
   "введите пароль администратора — wpx настроит движок и закроет это окно": "enter the administrator password — wpx will set up the engine and close this window",
-  "нет такого правила": "no such rule"
+  "нет такого правила": "no such rule",
+  "дыра в ядре Linux": "Linux kernel hole",
+  "CVE-2026-98432: сервер могут взломать снаружи через TCP. «Обслуживание» прикроет дыру сразу, насовсем её закроет обновление ядра": "CVE-2026-98432: the server can be broken into remotely over TCP. “Maintenance” covers the hole right away; a kernel update closes it for good",
+  "Прикрыть дыру в ядре (CVE-2026-98432)": "Cover the kernel hole (CVE-2026-98432)",
+  "заплатка от CVE-2026-98432": "a patch for CVE-2026-98432",
+  "дыра ядра CVE-2026-98432 прикрыта; насовсем её закроет обновление ядра и перезагрузка": "the kernel hole CVE-2026-98432 is covered; a kernel update and a reboot close it for good",
+  "дыру ядра CVE-2026-98432 прикрыть не вышло (нет nftables) — обновите ядро и перезагрузите сервер": "couldn’t cover the kernel hole CVE-2026-98432 (no nftables) — update the kernel and reboot the server",
+  "— взлом сервера снаружи через TCP: wpx отбросит опасные пакеты и выключит MPTCP. Потом обновите ядро и перезагрузите сервер": "— a remote break-in over TCP: wpx drops the dangerous packets and turns MPTCP off. Then update the kernel and reboot the server"
  },
  "patterns": [
   [

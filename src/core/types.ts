@@ -186,6 +186,9 @@ export interface MemberProbe { id: string; name: string; ok: boolean; best_ms: n
 
 // ─── Свои серверы ────────────────────────────────────────────────
 
+/** Что включить на сервере: BBR, автообновления, fail2ban, прикрыть дыру ядра. */
+export interface Harden { bbr: boolean; autoupd: boolean; f2b: boolean; tcpfix: boolean }
+
 export interface ServerFacts {
   os: string; arch: string; cpus: number; ram_mb: number; avail_mb: number; swap_mb: number; disk_free_mb: number;
   country: string; city: string; org: string;
@@ -195,6 +198,8 @@ export interface ServerFacts {
   udp: [number, string][];
   wpx: boolean; ufw: boolean; at: number;
   uptime_s: number; load: string; net_rx: number; net_tx: number; cc: string; bbr_avail: boolean;
+  /** Дыра ядра CVE-2026-98432: исправлена ядром, прикрыта правилом wpx, открыта; пусто — не смотрели. */
+  tcpfix?: "kernel" | "rule" | "no" | "";
   autoupd: boolean; f2b: boolean; updates: number; sec_updates: number; reboot: boolean; sb_ver: string; apt: boolean;
   public: [string, number, string][]; fw: boolean;
   /** Глобальный IPv6-адрес сервера (пусто — нет). */

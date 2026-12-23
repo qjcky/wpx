@@ -47,7 +47,7 @@ export function mockApi(): Api {
     fw_plan: { open: ["SSH :22", "VLESS :443", "Hysteria2 :443/udp", "контейнер :35248/udp", "AmneziaWG :50738/udp"], close: [["tcp/111", "rpcbind"], ["udp/111", "rpcbind"]] },
     facts: { os: "Debian GNU/Linux 12 (bookworm)", arch: "x86_64", cpus: 1, ram_mb: 1024, avail_mb: 600, swap_mb: 1024, disk_free_mb: 20480, country, city, org: "Hosting LLC",
       root: true, docker: true, systemd: true, containers: ["amnezia-awg2", "wpx-singbox"], tcp: [], udp: [], wpx: true, ufw: false, at: Date.now(),
-      uptime_s: 363600, load: "0.00 0.01 0.00", net_rx: 1_587_000_000, net_tx: 1_300_000_000, cc: "hybla", bbr_avail: true, autoupd: false, f2b: false,
+      uptime_s: 363600, load: "0.00 0.01 0.00", net_rx: 1_587_000_000, net_tx: 1_300_000_000, cc: "hybla", bbr_avail: true, autoupd: false, f2b: false, tcpfix: "no",
       updates: 94, sec_updates: 38, reboot: true, sb_ver: "1.14.4", apt: true, public: [], fw: false, ipv6: "", heal: true, heal_log: [] },
   });
   let servers: ServerView[] = [
@@ -336,10 +336,10 @@ export function mockApi(): Api {
         ...(hy2 ? [{ index: 1, label: `${s.name} · Hysteria2`, kind: "hysteria2" as ProtoKind, summary: "", ok: 0, rounds: 3, median_ms: null, best_ms: null, error: "нет ответа (таймаут)" }] : []),
       ] };
     },
-    serverHarden: async (id, bbr, autoupd, f2b) => {
+    serverHarden: async (id, { bbr, autoupd, f2b, tcpfix }) => {
       await steps([["step", "Усиливаю: BBR, автообновления безопасности, fail2ban для SSH"], ["ok", "BBR включён"], ["ok", "автообновления безопасности включены"], ["ok", "fail2ban стережёт SSH (адрес wpx — в исключениях)"]]);
       const f = servers.find((x) => x.id === id)!.facts!;
-      Object.assign(f, { cc: bbr ? "bbr" : f.cc, autoupd: autoupd || f.autoupd, f2b: f2b || f.f2b });
+      Object.assign(f, { cc: bbr ? "bbr" : f.cc, autoupd: autoupd || f.autoupd, f2b: f2b || f.f2b, tcpfix: tcpfix ? "rule" : f.tcpfix });
       return srvState();
     },
     serverCascade: async (entry, exit, via) => {

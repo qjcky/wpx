@@ -66,7 +66,7 @@ export interface Api {
   /** Профиль этого ПК из уже настроенного сервера — сервер не меняется. */
   serverProfile(id: string): Promise<ServerOpResult>;
   serverMtproxyLink(id: string): Promise<{ link: string; web: string; qr: string }>;
-  serverHarden(id: string, bbr: boolean, autoupd: boolean, f2b: boolean): Promise<ServersState>;
+  serverHarden(id: string, what: import("./types").Harden): Promise<ServersState>;
   serverCascade(entry: string, exit: string, via?: string | null): Promise<ServerOpResult>;
   serverCascadeRemove(entry: string, exit: string): Promise<ServersState>;
   serverUninstall(id: string): Promise<ServersState>;
@@ -188,7 +188,7 @@ export async function tauriApi(): Promise<Api> {
     serverInstall: (id, vless, hy2, awg, xhttp, mtproxy, harden, cover) => invoke<ServerOpResult>("server_install", { id, vless, hy2, awg, xhttp, mtproxy, harden, cover: cover || null }),
     serverProfile: (id) => invoke<ServerOpResult>("server_profile", { id }),
     serverMtproxyLink: (id) => invoke<{ link: string; web: string; qr: string }>("server_mtproxy_link", { id }),
-    serverHarden: (id, bbr, autoupd, f2b) => invoke<ServersState>("server_harden", { id, bbr, autoupd, f2b }),
+    serverHarden: (id, what) => invoke<ServersState>("server_harden", { id, what }),
     serverCascade: (entry, exit, via) => invoke<ServerOpResult>("server_cascade", { entry, exit, via: via || null }),
     serverCascadeRemove: (entry, exit) => invoke<ServersState>("server_cascade_remove", { entry, exit }),
     serverUninstall: (id) => invoke<ServersState>("server_uninstall", { id }),

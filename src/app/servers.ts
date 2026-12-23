@@ -82,6 +82,7 @@ function health(f: NonNullable<ServerView["facts"]>, s: ServerView) {
   const bits = [`работает ${Math.floor(f.uptime_s / 86400) ? `${Math.floor(f.uptime_s / 86400)} д ` : ""}${Math.floor((f.uptime_s % 86400) / 3600)} ч`, `нагрузка ${esc(f.load.split(" ")[0] ?? "")}`];
   if (f.apt) bits.push(f.updates ? `<span class="warn">обновлений ${f.updates}${f.sec_updates ? ` (безопасности ${f.sec_updates})` : ""}</span>` : "обновления поставлены");
   if (f.reboot) bits.push('<span class="warn">ждёт перезагрузки</span>');
+  if (f.tcpfix === "no") bits.push('<span class="warn" title="CVE-2026-98432: сервер могут взломать снаружи через TCP. «Обслуживание» прикроет дыру сразу, насовсем её закроет обновление ядра">дыра в ядре Linux</span>');
   const fell = f.heal_log.filter((e) => e.at > Date.now() - 86_400_000);
   if (fell.length) bits.push(`<span class="warn" title="${esc(fell.map((e) => `в ${when(e.at)} — ${e.svc}: ${e.what}`).join(" · "))}">самовосстановление: ${esc([...new Set(fell.map((e) => e.svc))].join(", "))}</span>`);
   else if (!f.heal && (s.vless || s.hy2 || s.awg || s.xhttp || s.mtproxy || s.pipes.length)) bits.push(`<span class="warn" title="${healHow(s)}">без самовосстановления</span>`);
@@ -130,6 +131,7 @@ async function careDialog(s: ServerView) {
     ${chk("hBbr", f.bbr_avail, f.cc === "bbr", "BBR", "быстрее TCP на дальних и загруженных каналах (VLESS, трубы)")}
     ${chk("hUpd", f.apt, f.autoupd, "Автообновления безопасности", "unattended-upgrades ставит заплатки сам")}
     ${chk("hF2b", f.apt, f.f2b, "Защита SSH от перебора", "fail2ban банит подбор пароля на час; адрес wpx — в исключениях")}
+    ${f.tcpfix === "kernel" ? "" : chk("hTcp", true, f.tcpfix === "rule", "Прикрыть дыру в ядре (CVE-2026-98432)", "взлом сервера снаружи через TCP: wpx отбросит опасные пакеты и выключит MPTCP. Потом обновите ядро и перезагрузите сервер")}
     ${s.updates.length ? `<label class="chk"><input type="checkbox" id="hCore" checked><span><b>Обновить ядра</b> — ${esc(s.updates.join(", "))}; не поднимется новая версия — сервер вернёт прежнюю</span></label>` : ""}
     <label class="chk"><input type="checkbox" id="hFw" ${s.fw ? "checked" : ""}><span><b>Файрвол</b>${s.fw ? " — включён" : ""} — снаружи открыты только SSH и VPN. Если после включения wpx не войдёт по SSH, правила снимутся сами через 90 с</span></label>
     <div class="fw-plan">
@@ -143,7 +145,7 @@ async function careDialog(s: ServerView) {
   if (moveAsked) { moveAsked = false; await moveServer(s.id); return; }
   if (!go) return;
   const v = (id: string) => { const i = document.getElementById(id) as HTMLInputElement | null; return !!i && i.checked && !i.disabled; };
-  const [bbr, upd, f2b] = [v("hBbr"), v("hUpd"), v("hF2b")];
+  const what = { bbr: v("hBbr"), autoupd: v("hUpd"), f2b: v("hF2b"), tcpfix: v("hTcp") };
   const fwOn = v("hFw");
   // Всё из окна — до первой операции: она заменит его содержимое.
   const keep = [...document.querySelectorAll<HTMLInputElement>("[data-keep]:checked")].map((i) => i.dataset.keep!);
@@ -151,8 +153,8 @@ async function careDialog(s: ServerView) {
     const r = await runOp(`Обновление ядер «${s.name}»`, () => api.serverUpdate(s.id));
     if (r) { st = r; render(); } else return;
   }
-  if (bbr || upd || f2b) {
-    const r = await runOp(`Усиление «${s.name}»`, () => api.serverHarden(s.id, bbr, upd, f2b));
+  if (Object.values(what).some(Boolean)) {
+    const r = await runOp(`Усиление «${s.name}»`, () => api.serverHarden(s.id, what));
     if (r) { st = r; render(); } else return;
   }
   if (fwOn !== s.fw || (fwOn && keep.length)) {
@@ -292,7 +294,7 @@ async function install(s: ServerView) {
   // XHTTP и MTProxy — в Docker (образы под все архитектуры); нет Docker — поставим.
   const boxOk = !!f?.docker || !!f?.apt;
   const awgOk = awgFits(s);
-  const guarded = !!f && f.cc === "bbr" && (f.autoupd || !f.apt) && (f.f2b || !f.apt);
+  const guarded = !!f && f.cc === "bbr" && (f.autoupd || !f.apt) && (f.f2b || !f.apt) && f.tcpfix !== "no";
   // Сайт-прикрытие VLESS и XHTTP: заблокируют его в России — VLESS перестанет проходить.
   const cover = s.vless?.dest ?? s.xhttp?.dest ?? "";
   const covers = (st.covers ?? []).filter((d) => d !== cover);

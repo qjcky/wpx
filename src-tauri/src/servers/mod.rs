@@ -253,6 +253,10 @@ pub struct Facts {
     pub bbr_avail: bool,
     pub autoupd: bool,
     pub f2b: bool,
+    /// Дыра ядра CVE-2026-98432: "kernel" — ядро исправлено, "rule" — прикрыта
+    /// правилом wpx, "no" — открыта; пусто — ещё не смотрели.
+    #[serde(default)]
+    pub tcpfix: String,
     /// Обновления пакетов: всего и безопасности.
     pub updates: u32,
     pub sec_updates: u32,
@@ -640,6 +644,12 @@ echo "load=$(cut -d' ' -f1-3 /proc/loadavg)"
 i=$(ip route show default 2>/dev/null | awk '{print $5; exit}')
 [ -n "$i" ] && awk -v i="$i:" '$1==i{print "net_rx="$2; print "net_tx="$10}' /proc/net/dev
 echo "cc=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null)"
+# CVE-2026-98432: взлом ядра снаружи через TCP. Исправленные ядра Debian — по версии, иначе — стоит ли правило wpx.
+k=$(uname -v | grep -o 'Debian [^ ]*' | cut -d' ' -f2)
+case $k in 6.1.*) fix=6.1.190-1~ ;; 6.12.*) fix=6.12.113-1~ ;; *) fix= ;; esac
+if [ -n "$fix" ] && dpkg --compare-versions "$k" ge "$fix" 2>/dev/null; then echo "tcpfix=kernel"
+elif nft list table inet wpx_ipopt >/dev/null 2>&1; then echo "tcpfix=rule"
+else echo "tcpfix=no"; fi
 { sysctl -n net.ipv4.tcp_available_congestion_control 2>/dev/null | grep -qw bbr || modinfo tcp_bbr >/dev/null 2>&1; } && echo "bbr_avail=1"
 grep -qs 'Unattended-Upgrade "1"' /etc/apt/apt.conf.d/20auto-upgrades && command -v unattended-upgrade >/dev/null 2>&1 && echo "autoupd=1"
 systemctl is-active --quiet fail2ban 2>/dev/null && echo "f2b=1"
@@ -708,6 +718,7 @@ fn parse_facts(out: &str) -> Facts {
             "bbr_avail" => f.bbr_avail = true,
             "autoupd" => f.autoupd = true,
             "f2b" => f.f2b = true,
+            "tcpfix" => f.tcpfix = v.trim().into(),
             "updates" => f.updates = num(),
             "sec_updates" => f.sec_updates = num(),
             "reboot" => f.reboot = true,
@@ -1006,6 +1017,20 @@ if [ "$F2B" = 1 ]; then
     sleep 2; systemctl is-active --quiet fail2ban && echo "F2B-OK" || echo "F2B-FAIL"
   else echo "F2B-FAIL"; fi
 fi
+if [ "$TCPFIX" = 1 ]; then
+  # CVE-2026-98432: пакеты TCP с опциями IP в обычной сети не встречаются, а
+  # взлом начинается с них — выбрасываем до ядра; MPTCP, через который взлом
+  # доведён до root, выключаем (VPN он не нужен).
+  if command -v nft >/dev/null 2>&1; then
+    mkdir -p /opt/wpx
+    printf 'table inet wpx_ipopt\ndelete table inet wpx_ipopt\ntable inet wpx_ipopt {\n  chain pre {\n    type filter hook prerouting priority -300; policy accept;\n    meta l4proto tcp ip hdrlength > 5 drop\n  }\n}\n' > /opt/wpx/ipopt.nft
+    printf '[Unit]\nDescription=wpx: drop TCP with IP options (CVE-2026-98432)\nDefaultDependencies=no\nBefore=network-pre.target\nWants=network-pre.target\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=%s -f /opt/wpx/ipopt.nft\n[Install]\nWantedBy=multi-user.target\n' "$(command -v nft)" > /etc/systemd/system/wpx-ipopt.service
+    printf 'net.mptcp.enabled=0\n' > /etc/sysctl.d/99-wpx-mptcp.conf
+    sysctl -q net.mptcp.enabled=0 2>/dev/null
+    systemctl daemon-reload; systemctl enable -q wpx-ipopt; systemctl restart wpx-ipopt
+    nft list table inet wpx_ipopt >/dev/null 2>&1 && echo "TCPFIX-OK" || echo "TCPFIX-FAIL"
+  else echo "TCPFIX-FAIL"; fi
+fi
 true
 "#;
 
@@ -1022,6 +1047,9 @@ const UNINSTALL: &str = r#"
 systemctl disable --now wpx-heal.timer >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/wpx-heal.service /etc/systemd/system/wpx-heal.timer
 docker rm -f wpx-singbox wpx-awg wpx-xray wpx-mtg >/dev/null 2>&1 || true
+systemctl disable --now wpx-ipopt >/dev/null 2>&1 || true
+rm -f /etc/systemd/system/wpx-ipopt.service /etc/sysctl.d/99-wpx-mptcp.conf
+nft delete table inet wpx_ipopt 2>/dev/null || true
 if [ -f /etc/systemd/system/wpx-singbox.service ]; then
   systemctl disable --now wpx-singbox >/dev/null 2>&1 || true
   rm -f /etc/systemd/system/wpx-singbox.service; systemctl daemon-reload
@@ -1692,22 +1720,31 @@ pub async fn server_inspect(app: AppHandle, id: String) -> Result<ServersState, 
 }
 
 #[tauri::command]
-pub async fn server_harden(app: AppHandle, id: String, bbr: bool, autoupd: bool, f2b: bool) -> Result<ServersState, String> {
+pub async fn server_harden(app: AppHandle, id: String, what: Harden) -> Result<ServersState, String> {
     let _g = BUSY.try_lock().map_err(|_| "Уже идёт операция с сервером")?;
     let log = logger(&app);
-    let r = harden(&id, bbr, autoupd, f2b, &log).await;
+    let r = harden(&id, what, &log).await;
     if let Err(e) = &r {
         log("fail", e.clone());
     }
     r
 }
 
+/// Что включить на сервере (см. HARDEN).
+#[derive(serde::Deserialize, Clone, Copy, Default, PartialEq)]
+pub struct Harden {
+    bbr: bool,
+    autoupd: bool,
+    f2b: bool,
+    tcpfix: bool,
+}
+
 /// Включить выбранную защиту на открытом соединении; итог — в ход операции.
-async fn harden_on(c: &Conn, bbr: bool, autoupd: bool, f2b: bool, log: &Log) {
+async fn harden_on(c: &Conn, Harden { bbr, autoupd, f2b, tcpfix }: Harden, log: &Log) {
     let flag = |b: bool| if b { "1".to_string() } else { "0".to_string() };
-    let what: Vec<&str> = [(bbr, "BBR"), (autoupd, "автообновления безопасности"), (f2b, "защита SSH от перебора")].iter().filter(|x| x.0).map(|x| x.1).collect();
+    let what: Vec<&str> = [(bbr, "BBR"), (autoupd, "автообновления безопасности"), (f2b, "защита SSH от перебора"), (tcpfix, "заплатка от CVE-2026-98432")].iter().filter(|x| x.0).map(|x| x.1).collect();
     log("step", format!("Защита сервера: {} (может занять пару минут — ставятся пакеты)", what.join(", ")));
-    let o = match c.sh(&[("BBR", flag(bbr)), ("AUTOUPD", flag(autoupd)), ("F2B", flag(f2b))], HARDEN, b"", 600).await {
+    let o = match c.sh(&[("BBR", flag(bbr)), ("AUTOUPD", flag(autoupd)), ("F2B", flag(f2b)), ("TCPFIX", flag(tcpfix))], HARDEN, b"", 600).await {
         Ok(o) => o,
         Err(e) => {
             log("warn", format!("защита не включилась: {e}"));
@@ -1718,6 +1755,7 @@ async fn harden_on(c: &Conn, bbr: bool, autoupd: bool, f2b: bool, log: &Log) {
         ("BBR", "BBR включён", "BBR не включился"),
         ("AUTOUPD", "автообновления безопасности включены", "автообновления не встали"),
         ("F2B", "fail2ban стережёт SSH (адрес wpx — в исключениях)", "fail2ban не встал"),
+        ("TCPFIX", "дыра ядра CVE-2026-98432 прикрыта; насовсем её закроет обновление ядра и перезагрузка", "дыру ядра CVE-2026-98432 прикрыть не вышло (нет nftables) — обновите ядро и перезагрузите сервер"),
     ] {
         if o.out.contains(&format!("{tag}-OK")) {
             log("ok", ok.into());
@@ -1727,14 +1765,14 @@ async fn harden_on(c: &Conn, bbr: bool, autoupd: bool, f2b: bool, log: &Log) {
     }
 }
 
-async fn harden(id: &str, bbr: bool, autoupd: bool, f2b: bool, log: &Log) -> Result<ServersState, String> {
-    if !bbr && !autoupd && !f2b {
+async fn harden(id: &str, h: Harden, log: &Log) -> Result<ServersState, String> {
+    if h == Harden::default() {
         return Err("Ничего не выбрано".into());
     }
     let mut st = load();
     let s = st.servers.iter().find(|x| x.id == id).cloned().ok_or("сервер не найден")?;
     let c = open(&st, &s, log).await?;
-    harden_on(&c, bbr, autoupd, f2b, log).await;
+    harden_on(&c, h, log).await;
     let f = inspect(&c).await.ok();
     c.close().await;
     if let (Some(f), Some(x)) = (f, st.servers.iter_mut().find(|x| x.id == id)) {
@@ -1991,9 +2029,9 @@ async fn setup(id: &str, want: Want, log: &Log) -> Result<(Store, Server, Secret
         }
         heal::install(&c, log).await;
         if want.harden {
-            let (bbr, upd, f2b) = (f.bbr_avail && f.cc != "bbr", f.apt && !f.autoupd, f.apt && !f.f2b);
-            if bbr || upd || f2b {
-                harden_on(&c, bbr, upd, f2b, log).await;
+            let h = Harden { bbr: f.bbr_avail && f.cc != "bbr", autoupd: f.apt && !f.autoupd, f2b: f.apt && !f.f2b, tcpfix: f.tcpfix == "no" };
+            if h != Harden::default() {
+                harden_on(&c, h, log).await;
             } else {
                 log("ok", "Защита сервера уже включена: BBR, автообновления, fail2ban".into());
             }
@@ -2521,7 +2559,7 @@ pub fn cli(args: &[String]) {
                     f.updates, f.sec_updates, if f.reboot { " · нужна перезагрузка" } else { "" }, f.sb_ver
                 ))
             }
-            "harden" => harden(&find(&arg(1))?, !flag("--no-bbr"), !flag("--no-autoupd"), !flag("--no-f2b"), &log).await.map(|_| "готово".into()),
+            "harden" => harden(&find(&arg(1))?, Harden { bbr: !flag("--no-bbr"), autoupd: !flag("--no-autoupd"), f2b: !flag("--no-f2b"), tcpfix: !flag("--no-tcpfix") }, &log).await.map(|_| "готово".into()),
             "install" => install(&find(&arg(1))?, Want { vless: !flag("--no-vless"), hy2: !flag("--no-hy2"), awg: !flag("--no-awg"), xhttp: flag("--xhttp"), mtproxy: flag("--mtproxy"), harden: !flag("--no-harden"), runtime: opt("--runtime"), cover: opt("--cover") }, &log).await.map(|r| format!("профиль {:?} {}", r.profile, r.note.unwrap_or_default())),
             "cascade" => cascade(&find(&arg(1))?, &find(&arg(2))?, opt("--via").map(|v| find(&v)).transpose()?.as_deref(), &log).await.map(|r| format!("профиль {:?} {}", r.profile, r.note.unwrap_or_default())),
             "uncascade" => cascade_remove(find(&arg(1))?, find(&arg(2))?, &log).await.map(|_| "путь убран".into()),
