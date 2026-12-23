@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+**Rules**
+
+- The list is grouped by path, so you see what goes through each profile; "in order" shows the order rules are checked
+  in. Details open on click. Duplicates and rules that never fire are marked, with a button to move them up.
+- Pick several apps or sites at once, or paste a whole list of sites. The suggestions show what is already covered and by
+  which rule. Changes wait in one bar at the bottom and are checked on their own.
+- **AI in the terminal**: Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, Cursor and OpenCode through any profile with
+  one click — by process, install folder and the service's sites, so signing in and working use one address.
+- "…and its helpers" takes only the same program or publisher. It used to take anything an app had ever launched, and
+  even strangers that got a reused process number: Path of Building and Discord's helper ended up under ChatGPT, and every
+  `curl` and `ffmpeg` on the PC went through its proxy. Other programs are now listed to choose from.
+- "…and what it loads" no longer learns ads and trackers.
+
+**Linux**
+
+- Any distribution: OpenRC, runit, SysV and dinit besides systemd; SELinux (on Fedora the engine could not start at all);
+  an `.rpm` package.
+- No `sudo`: if there is no polkit agent (sway, i3), a terminal asks for the password. wpx said "cancelled in the
+  confirmation window" although there was no window. Started as root, wpx explains why not and how to take over profiles.
+- The tunnel comes up when the system asks the router for DNS (Debian, Arch) — it used to roll back.
+- The kill switch holds containers and virtual machines, works on any adapter and is up before the network at boot.
+- Apps appear in the rule picker (only `.exe` files did). A missing tray no longer stops wpx from starting.
+- The engine config with VPN keys is no longer readable by other users of the PC.
+
+**Protection**
+
+- Ping no longer goes out from the PC's real address when all traffic goes through the profile (Windows and Linux).
+- A failed "Apply" brings the kill switch back as it was; it used to stay off until the next "Apply".
+- Windows: `::1` works with the engine on — some installers (Armoury Crate) failed because of it.
+- A network adapter that no longer exists is replaced before the engine starts, instead of a rollback with no reason.
+- Servers: *Maintenance* shows the Linux kernel hole CVE-2026-98432 (remote break-in over TCP) and covers it.
+- VLESS and Trojan look like Firefox 148 instead of Chrome 133, whose handshake Russian filters slow down.
+- mihomo 1.19.35.
+
+**Cascades and servers**
+
 - Cascade to a final server without a VPN: wpx installs on it what goes through a pipe — VLESS+Reality, Hysteria2 and,
   where the server can run it, AmneziaWG (through a jump if needed) — and builds the path in one go, instead of
   stopping with "install the VPN first". Only the final server is marked "VPN not installed" in the dialog: the first

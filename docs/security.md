@@ -5,8 +5,11 @@ stay safe and what it deliberately does not protect against.
 
 ## Privilege
 
-- wpx runs as the normal user. Admin rights are requested per operation (UAC / polkit) and only for a generated script.
-- Scripts are passed as an argument (`-EncodedCommand`, `bash -c`), not written to a file the user could swap.
+- wpx runs as the normal user (on Linux it refuses to start as root). Admin rights are requested per operation (UAC,
+  polkit) and only for a generated script.
+- Scripts are passed as an argument (`-EncodedCommand`, `bash -c`), not written to a file the user could swap. The one
+  exception is Linux without a polkit agent: a terminal asks for the password, and the script waits for it in a new
+  folder only the user can enter (mode 0700). root never writes there.
 - Files the elevated script takes from the user's folder (the staged config, the bundled mihomo) are **copied first and
   verified after copying** against a SHA-256 computed beforehand (config) or embedded at build time (mihomo). A copy
   that does not match is deleted and nothing changes.
@@ -32,8 +35,8 @@ stay safe and what it deliberately does not protect against.
 - Proxy passwords, endpoint secrets and SSH keys are stored encrypted: DPAPI on Windows (bound to the Windows user),
   ChaCha20-Poly1305 with a per-user key file (`vault.key`, mode 0600) on Linux. On Linux this protects against copying
   the profile files alone, not against someone who can read your whole home folder — use disk encryption.
-- mihomo requires credentials in its config in plain text; the config is readable by the user and written only by the
-  elevated script. Temporary configs (`staged/`, sandbox runs) are deleted after use; the trial config keeps no secrets
+- mihomo requires credentials in its config in plain text; the config is readable by the user who installed the engine
+  (and SYSTEM/root) and written only by the elevated script. Temporary configs (`staged/`, sandbox runs) are deleted after use; the trial config keeps no secrets
   once the trial engine has started and is removed when it stops.
 - The mihomo API listens on localhost with a random secret that is never shown in the UI. The wpx window runs as the
   user and needs this secret, so **any program running as the same user can read it and control the engine** (switch
@@ -53,12 +56,17 @@ stay safe and what it deliberately does not protect against.
 - On the first connection wpx shows the server's host key fingerprint **before** sending the password; compare it with
   the hosting panel or VNC console. A changed key later aborts the connection before any login.
 - Server software is pinned: release checksums or container image digests.
+- CVE-2026-98432 (remote break-in through the Linux TCP stack): *Maintenance* shows whether the kernel is fixed and, if
+  not, drops TCP packets with IP options before the stack sees them and turns MPTCP off. That is a cover, not a cure:
+  update the kernel and reboot.
 - Clients and guests cannot reach the server's internal addresses (localhost, Docker networks, cloud metadata, the
   provider's LAN); AmneziaWG clients cannot reach each other.
 - The firewall wpx installs opens only SSH and wpx's VPN ports and never removes rules of other software.
 
 ## Limitations
 
+- "All traffic through the profile" includes ping: mihomo would send it directly, from the PC's real address, so wpx
+  makes it answer on the spot — ping times mean nothing in this mode.
 - The *direct exit* check runs from the wpx process. On Windows the kill switch allows wpx itself, and on Linux a user
   process cannot bypass the tunnel, so use **Engine → Deep check** for an honest kill switch test.
 - On Linux the kill switch blocks everything that leaves past the tunnel without the engine's mark, including wpx's own

@@ -22,9 +22,10 @@ config, installs and supervises it, and never routes traffic itself.
 |---|---|
 | `config.rs` | where the engine lives, parsing its config, wpx settings, data folder |
 | `engine/netcfg.rs` | network settings and the mihomo config builder (TUN, DNS, rules, groups, cascades) |
-| `engine/ops/` | every system change as a transaction: `mod.rs` (staging, result parsing), `windows.rs` (PowerShell, Task Scheduler, Windows Firewall), `linux.rs` (bash, systemd, nftables) |
+| `engine/ops/` | every system change as a transaction: `mod.rs` (staging, result parsing), `windows.rs` (PowerShell, Task Scheduler, Windows Firewall), `linux.rs` (bash, nftables; `linux/lib.sh` — services on any init system, `linux/elevate.rs` — asking for the password) |
 | `engine/controller.rs` | mihomo's local API: active exit, connections, rule providers |
-| `engine/follow.rs` | "…and everything it launches": helper processes and their sites, applied live |
+| `engine/follow.rs` | "…and its helpers": processes of the same program or publisher and their sites, applied live; other programs it launched are only suggested |
+| `engine/tools.rs` | AI command-line tools as rules: process name + install folder + service sites |
 | `engine/sandbox.rs`, `engine/trial.rs` | a separate mihomo without TUN to test endpoints and profiles |
 | `engine/guard.rs`, `engine/logtail.rs` | kill switch state, engine log events |
 | `monitor/` | background loop: tunnel pulse, exits, external IP, history, notifications, diagnostics, speed test |
@@ -39,7 +40,7 @@ Everything that changes the system goes through `engine::ops`:
 
 1. The config is built in the user's data folder and checked with `mihomo -t` (no admin rights).
 2. One admin prompt runs a script passed as an argument (no script file): `powershell -EncodedCommand` via UAC on
-   Windows, `pkexec /bin/bash -c` via polkit on Linux.
+   Windows; on Linux `pkexec`, or `sudo` in a terminal when there is no polkit agent.
 3. The script arms a rollback guard owned by the system — a SYSTEM scheduled task (`wpx-rollback`) or a transient
    systemd timer — then copies files **and verifies the copies by SHA-256**, applies, and checks the tunnel.
 4. Tunnel alive → the guard is disarmed. Not alive → rollback right away. If wpx or the script dies midway, the
@@ -53,9 +54,9 @@ result shown in the UI.
 | | Windows | Linux |
 |---|---|---|
 | Engine | `C:\ProgramData\wpx\engine` | `/opt/wpx/engine` |
-| Engine runs as | scheduled task `wpx-engine` (SYSTEM) | `wpx-engine.service` |
-| Kill switch / base rules | Windows Firewall groups `wpx`, `wpx-ks` | nftables table `inet wpx` (`wpx-firewall.service`) |
-| Watchdog | task `wpx-watchdog` | `wpx-watchdog.timer` |
+| Engine runs as | scheduled task `wpx-engine` (SYSTEM) | `wpx-engine.service`, or a supervisor from `lib.sh` without systemd |
+| Kill switch / base rules | Windows Firewall groups `wpx`, `wpx-ks` | nftables table `inet wpx`, raised before the network |
+| Watchdog | task `wpx-watchdog` | `wpx-watchdog.timer` / the supervisor |
 | wpx data | `%APPDATA%\wpx` | `~/.local/share/wpx` |
 
 Engine folder contents: `mihomo(.exe)`, `config.yaml`, `engine.log`, markers (`wpx-active`, `wpx-boot`, `wpx-heal`,

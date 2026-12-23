@@ -32,7 +32,8 @@ Trojan, Shadowsocks, MTProxy, HTTP(S) and SOCKS5 proxies; cascades (multi-hop) a
 
 Windows 10/11 and Linux (x86-64). Interface in Russian and English. Free and open source (GPL-3.0).
 
-> **Status: beta.** Windows is the main platform; Linux support is experimental. Installers are not code-signed yet —
+> **Status: beta.** Windows is the main platform; on Linux wpx works on any distribution, with or without systemd, but
+> has seen fewer real PCs. Installers are not code-signed yet —
 > see [Install](#install).
 
 ---
@@ -116,7 +117,8 @@ Download the latest release from **[GitHub Releases](https://github.com/qjcky/wp
 |---|---|---|
 | Windows 10/11 x64 | `wpx_<version>_x64-setup.exe` | per-user install, no admin needed to install |
 | Debian / Ubuntu x64 | `wpx_<version>_amd64.deb` | `sudo apt install ./wpx_<version>_amd64.deb` |
-| Other Linux x64 | `wpx_<version>_amd64.AppImage` | `chmod +x` and run; needs polkit, nftables, systemd, curl |
+| Fedora x64 | `wpx-<version>-1.x86_64.rpm` | `sudo dnf install ./wpx-<version>-1.x86_64.rpm` |
+| Any other Linux x64 | `wpx_<version>_amd64.AppImage` | `chmod +x` and run (without sudo); needs nftables — see [Linux](docs/linux.md) |
 
 **Windows warns about the installer** ("Windows protected your PC") because it is not code-signed yet: click
 *More info → Run anyway*. Check the file first: its SHA-256 must match `SHA256SUMS-Windows.txt` in the same release
@@ -129,7 +131,7 @@ First run: add a profile (paste links, or deploy your own server on the **Server
 After one administrator prompt:
 
 - the engine (mihomo shipped with wpx) goes to `C:\ProgramData\wpx\engine` (Windows) or `/opt/wpx/engine` (Linux);
-- it runs as a SYSTEM scheduled task `wpx-engine` (Windows) or a systemd service (Linux), optionally at boot;
+- it runs as a SYSTEM scheduled task `wpx-engine` (Windows) or a system service (Linux), optionally at boot;
 - firewall rules of the group `wpx`: direct DNS and IPv6 past the tunnel are blocked while the engine runs; with the
   kill switch on, everything except the tunnel and the local network is blocked;
 - optional: the watchdog task (self-healing), and a boot task that lifts the DNS/IPv6 blocks when the engine does
