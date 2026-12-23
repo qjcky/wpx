@@ -36,11 +36,17 @@ pub fn uid() -> u32 {
 /// показывает команду. В AppImage его нет — там просто bash.
 const HELPER: &str = "/usr/lib/wpx/wpx-admin";
 
+/// Файл, который можно запускать от root: хозяин — root, больше никто его не
+/// изменит.
+fn trusted(p: &Path) -> bool {
+    fs::symlink_metadata(p).is_ok_and(|m| m.is_file() && m.uid() == 0 && m.mode() & 0o022 == 0)
+}
+
 pub fn run(script: &str) -> Outcome {
     let bash = which("bash").unwrap_or_else(|| "/bin/bash".into());
     if let Some(pkexec) = which("pkexec") {
         let mut cmd = Command::new(pkexec);
-        if Path::new(HELPER).is_file() { cmd.arg(HELPER) } else { cmd.arg(&bash).arg("-c") };
+        if trusted(Path::new(HELPER)) { cmd.arg(HELPER) } else { cmd.arg(&bash).arg("-c") };
         if let Ok(o) = cmd.arg(script).stdin(Stdio::null()).output() {
             // 126 — окно закрыли; 127 — нет прав или некому показать окно.
             match o.status.code() {
@@ -157,6 +163,17 @@ mod tests {
         assert!(no_agent("Error creating textual authentication agent: Error opening current controlling terminal for the process (`/dev/tty')"));
         assert!(no_agent("Error executing command as another user: No authentication agent found."));
         assert!(!no_agent("Error executing command as another user: Not authorized"));
+    }
+
+    #[test]
+    fn helper_must_belong_to_root_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let f = std::env::temp_dir().join(format!("wpx-helper-{}", std::process::id()));
+        fs::write(&f, "").unwrap();
+        fs::set_permissions(&f, fs::Permissions::from_mode(0o777)).unwrap();
+        assert!(!trusted(&f) && !trusted(Path::new("/нет/такого")));
+        assert!(trusted(Path::new("/bin/sh").canonicalize().unwrap().as_path()));
+        let _ = fs::remove_file(&f);
     }
 
     /// Терминал может отдать работу и выйти — итог всё равно дождёмся. Вместо
