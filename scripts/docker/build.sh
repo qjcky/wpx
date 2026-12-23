@@ -13,4 +13,4 @@ npx tsc --noEmit
 if [ "${WPX_STEP:-build}" = test ]; then exit 0; fi
 npx tauri build
 mkdir -p /out
-cp -v "$CARGO_TARGET_DIR"/release/bundle/deb/*.deb "$CARGO_TARGET_DIR"/release/bundle/appimage/*.AppImage /out/ 2>/dev/null || true
+cp -v "$CARGO_TARGET_DIR"/release/bundle/deb/*.deb "$CARGO_TARGET_DIR"/release/bundle/rpm/*.rpm "$CARGO_TARGET_DIR"/release/bundle/appimage/*.AppImage /out/ 2>/dev/null || true
