@@ -548,12 +548,26 @@ pub fn to_mihomo(ep: &Endpoint, name: &str) -> Value {
     for (k, v) in ep.params.iter().chain(ep.secrets.iter()) {
         o.insert(k.clone(), v.clone());
     }
+    // «chrome» у движка — Chrome 133, а как раз его рукопожатие ТСПУ и тормозит
+    // (XTLS/Xray-core#7131, осень 2026). «firefox» — Firefox 148, он проходит;
+    // серверу всё равно, каким браузером притворяется клиент.
+    if o.get("client-fingerprint").is_some_and(|f| f == "chrome") {
+        o.insert("client-fingerprint".into(), json!("firefox"));
+    }
     Value::Object(o)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Отпечаток Chrome у движка старый, и ТСПУ его тормозит — идём как Firefox;
+    /// явно выбранный другой не трогаем.
+    #[test]
+    fn chrome_fingerprint_goes_as_firefox() {
+        let fp = |f: &str| to_mihomo(&parse(&format!("vless://0f9c2b1e-1111-4a3b-9c8d-123456789abc@203.0.113.7:443?security=reality&sni=a.com&fp={f}&pbk=x&sid=ab#a")).unwrap(), "p")["client-fingerprint"].clone();
+        assert_eq!((fp("chrome"), fp("safari")), (json!("firefox"), json!("safari")));
+    }
 
     #[test]
     fn vless_reality_link() {
