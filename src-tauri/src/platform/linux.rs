@@ -15,19 +15,33 @@ pub fn physical_adapters() -> Vec<String> {
     out
 }
 
-/// Адаптер с маршрутом по умолчанию (через него ходит ПК), кроме туннеля.
-pub fn default_interface() -> Option<String> {
-    let routes = fs::read_to_string("/proc/net/route").ok()?;
-    let phys = physical_adapters();
-    let default: Vec<String> = routes
+/// Есть ли такой адаптер (в любом состоянии).
+pub fn adapter_exists(name: &str) -> bool {
+    !name.is_empty() && !name.contains('/') && fs::symlink_metadata(format!("/sys/class/net/{name}")).is_ok()
+}
+
+/// Адаптеры с маршрутом по умолчанию, лучший (с меньшей метрикой) — первым.
+fn default_routes(table: &str) -> Vec<String> {
+    let mut v: Vec<(u32, String)> = table
         .lines()
         .skip(1)
         .filter_map(|l| {
             let f: Vec<&str> = l.split_whitespace().collect();
-            (f.len() > 2 && f[1] == "00000000").then(|| f[0].to_string())
+            // Адаптер, назначение, шлюз, флаги, счётчики, метрика, маска.
+            (f.len() > 7 && f[1] == "00000000" && f[7] == "00000000").then(|| (f[6].parse().unwrap_or(0), f[0].to_string()))
         })
         .collect();
-    default.iter().find(|d| phys.contains(d)).cloned().or_else(|| phys.into_iter().next())
+    v.sort();
+    v.into_iter().map(|(_, name)| name).collect()
+}
+
+/// Адаптер с маршрутом по умолчанию (через него ходит ПК). Туннель сюда не
+/// попадает: его маршруты — в отдельной таблице. Не физический (мост, модем,
+/// контейнер) тоже годится — лишь бы вёл в интернет.
+pub fn default_interface() -> Option<String> {
+    let routes = default_routes(&fs::read_to_string("/proc/net/route").unwrap_or_default());
+    let phys = physical_adapters();
+    routes.iter().find(|d| phys.contains(d)).or(routes.first()).cloned().or_else(|| phys.into_iter().next())
 }
 
 /// Открыть файл программой по умолчанию.
@@ -55,4 +69,20 @@ pub fn iface_ipv6(alias: &str) -> Vec<String> {
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_route_by_metric() {
+        let t = "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n\
+                 wlan0\t00000000\t0101A8C0\t0003\t0\t0\t600\t00000000\t0\t0\t0\n\
+                 br0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n\
+                 br0\t0001A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0\n";
+        assert_eq!(default_routes(t), ["br0", "wlan0"]);
+        assert!(default_routes("").is_empty());
+        assert!(!adapter_exists("") && !adapter_exists("../net") && adapter_exists("lo"));
+    }
 }

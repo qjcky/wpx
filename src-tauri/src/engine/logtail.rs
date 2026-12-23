@@ -126,6 +126,8 @@ pub fn parse_line(line: &str) -> Option<LogEvent> {
         (Kind::Link, "Пропал сетевой интерфейс".to_string())
     } else if msg.contains("default interface changed") {
         (Kind::Link, "Сетевой интерфейс подключён".to_string())
+    } else if msg.contains("interface not found") {
+        (Kind::Link, "Движок привязан к сетевому адаптеру, которого больше нет".to_string())
     } else if msg.contains("connect error") && msg.contains("timeout") {
         (Kind::ProxyUnreachable, "Сервер прокси не ответил на подключение".to_string())
     } else if msg.contains("not valid in its context") || msg.contains("forbidden by its access") {
@@ -192,6 +194,9 @@ mod tests {
         assert_eq!(parse_line(l).unwrap().kind, Kind::Timeout);
 
         let l = r#"time="2026-11-03T02:31:02.773240000+08:00" level=error msg="[TUN] default interface lost by monitor""#;
+        assert_eq!(parse_line(l).unwrap().kind, Kind::Link);
+
+        let l = r#"time="2026-12-05T02:31:02.773240000+08:00" level=warning msg="[TCP] dial DNS-OUT mihomo --> 1.1.1.1:443 error: 203.0.113.50:443 connect error: interface not found""#;
         assert_eq!(parse_line(l).unwrap().kind, Kind::Link);
 
         let l = r#"time="2026-11-03T02:31:02.773240000+08:00" level=info msg="Geodata Loader mode: memconservative""#;

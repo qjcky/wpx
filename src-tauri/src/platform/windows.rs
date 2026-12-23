@@ -19,6 +19,13 @@ pub fn physical_adapters() -> Vec<String> {
     ps_json("@(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object Name) | ConvertTo-Json -Compress")
 }
 
+/// Есть ли такой адаптер (в любом состоянии). Не удалось спросить — считаем,
+/// что есть: зря менять выбор человека хуже.
+pub fn adapter_exists(name: &str) -> bool {
+    let all = ps_json("@(Get-NetAdapter | ForEach-Object Name) | ConvertTo-Json -Compress");
+    all.is_empty() || all.iter().any(|a| a == name)
+}
+
 /// Физический адаптер с маршрутом по умолчанию (через него ходит ПК).
 pub fn default_interface() -> Option<String> {
     let phys = physical_adapters();
