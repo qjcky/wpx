@@ -1,6 +1,6 @@
 # Releasing
 
-Releases are built by GitHub Actions (`.github/workflows/release.yml`) for Windows (NSIS installer) and Linux (`.deb`,
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) for Windows (NSIS installer) and Linux (`.deb`, `.rpm`,
 `.AppImage`), signed for the auto-updater, and published as a draft release with `latest.json`. Updater artifacts are
 enabled only for releases (`src-tauri/tauri.release.conf.json`), so local `npm run tauri build` works without the key.
 

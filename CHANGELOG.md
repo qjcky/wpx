@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.5
 
 **Protocols**
 
 - **AmneziaWG 3.1** on your servers: encrypted headers, random packet sizes and timings. wpx ran the 3.1 server but only
-  with 2.0 settings, and dropped the new keys when importing a config from AmneziaVPN 5. New installs use 3.1; on a server
-  you already have, tick it in *Change VPN* — then update wpx on your other PCs and hand guests a new QR code.
+  with 2.0 settings, and dropped the new keys when importing a config from AmneziaVPN 5. New installs use 3.1. For a
+  server you already have: update wpx on all your PCs first, then tick 3.1 in *Change VPN* and hand guests a new QR code —
+  older versions of wpx and of the AmneziaWG apps can't connect to it.
 - Import **AnyTLS** (`anytls://`) and **TrustTunnel** (`tt://`, over HTTP/2 and HTTP/3; the server certificate from the link
   is pinned).
 - Import **Cloudflare WARP over MASQUE**: `config.json` from usque. A spare way out that doesn't depend on your server.
